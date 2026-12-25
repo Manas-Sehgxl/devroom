@@ -84,3 +84,7 @@ go build ./cmd/devroom
 go test -race ./...
 cd web && npm run e2e    # two helpers and two browsers, needs Google Chrome
 ```
+
+## License
+
+[MIT](LICENSE). The window contains the fonts Figtree and Schibsted Grotesk, which have the SIL Open Font License.

@@ -23,8 +23,8 @@ jobs:
             os=${t%/*} arch=${t#*/} name=devroom
             [ "$os" = windows ] && name=devroom.exe
             GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "$name" ./cmd/devroom
-            if [ "$os" = windows ]; then zip -q "out/devroom_${os}_${arch}.zip" "$name" README.md
-            else tar czf "out/devroom_${os}_${arch}.tar.gz" "$name" README.md; fi
+            if [ "$os" = windows ]; then zip -q "out/devroom_${os}_${arch}.zip" "$name" README.md LICENSE
+            else tar czf "out/devroom_${os}_${arch}.tar.gz" "$name" README.md LICENSE; fi
             rm "$name"
           done
           cd out && sha256sum * > checksums.txt
