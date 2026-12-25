@@ -1,0 +1,14 @@
+* { box-sizing: border-box; margin: 0; }
+body { background: #f3efe4; color: #20242b; font: 17px/1.5 "Segoe UI", "Noto Sans", system-ui, sans-serif; }
+main { max-width: 1040px; margin: auto; padding: 52px 32px 110px; }
+h1 { font-size: 54px; line-height: 1.05; letter-spacing: -0.02em; }
+h2 { font-size: 19px; margin-top: 14px; }
+.intro { margin-top: 12px; color: #545b66; }
+.moods { display: flex; gap: 8px; margin: 32px 0; }
+.moods button { font: inherit; border: 1px solid #cfc7b2; background: none; border-radius: 99px; padding: 6px 16px; cursor: pointer; }
+.moods button[aria-pressed="true"] { background: #20242b; color: #fff; border-color: #20242b; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 34px 26px; }
+.album p { color: #545b66; }
+.cover { aspect-ratio: 1; border-radius: 6px; display: grid; place-items: center; overflow: hidden; }
+.cover i { width: 62%; aspect-ratio: 1; border-radius: 50%; }
+.save { font: inherit; font-size: 13px; color: #b9b19c; border: 0; background: none; padding: 4px 0; cursor: pointer; }

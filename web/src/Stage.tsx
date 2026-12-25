@@ -18,7 +18,11 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
   const [text, setText] = useState("");
   const [said, setSaid] = useState(""); // cursor chat that stays for a moment
   const at = useRef<Target | null>(null);
-  const origin = useMemo(() => new URL(s.app.url).origin, [s.app.url]);
+  const [src, origin] = useMemo(() => {
+    const u = new URL(s.app.url);
+    u.hostname = location.hostname; // localhost and 127.0.0.1 are different places for a browser.
+    return [u.href, u.origin];
+  }, [s.app.url]);
   const mayWrite = s.me.role !== "view";
 
   const post = useCallback((m: object) => frame.current?.contentWindow?.postMessage({ devroom: 1, ...m }, origin), [origin]);
@@ -138,7 +142,7 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
   return (
     <main className="stage">
       {s.app.ready ? (
-        <iframe ref={frame} src={s.app.url} title="The app that your team builds" onLoad={() => post({ type: "scene", scene: latest.current })} allow="clipboard-write" />
+        <iframe ref={frame} src={src} title="The app that your team builds" onLoad={() => post({ type: "scene", scene: latest.current })} allow="clipboard-write" />
       ) : (
         <Waiting s={s} />
       )}

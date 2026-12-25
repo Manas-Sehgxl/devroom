@@ -6,14 +6,13 @@ import type { Cursor, FromProbe, Pin, Scene, Target } from "./types";
 
 const me = document.currentScript as HTMLScriptElement | null;
 const port = me?.dataset.window;
-const homes = [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
+const home = `http://${location.hostname}:${port}`; // The window uses the same name.
 
 if (window.parent !== window && port) start();
 
 function start() {
-  let home = "";
   const tell = (m: FromProbe) => {
-    for (const h of home ? [home] : homes) window.parent.postMessage({ devroom: 1, ...m }, h);
+    window.parent.postMessage({ devroom: 1, ...m }, home);
   };
   const page = () => location.pathname;
 
@@ -205,8 +204,7 @@ function start() {
   );
 
   addEventListener("message", (e) => {
-    if (e.source !== window.parent || !homes.includes(e.origin) || !e.data?.devroom) return;
-    home = e.origin;
+    if (e.source !== window.parent || e.origin !== home || !e.data?.devroom) return;
     const m = e.data as { type: string; scene?: Scene };
     if (m.type === "scene" && m.scene) {
       const before = scene.focus;

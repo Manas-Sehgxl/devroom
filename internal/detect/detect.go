@@ -90,12 +90,16 @@ func Server(dir string, not map[int]bool) string {
 }
 
 func probe(port int) string {
-	c := http.Client{Timeout: 1500 * time.Millisecond, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	c := http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	// "localhost" comes first, because Next.js refuses hot reload for other names.
 	for _, h := range []string{"localhost", "127.0.0.1"} {
 		u := "http://" + net.JoinHostPort(h, strconv.Itoa(port))
 		q, _ := http.NewRequest("GET", u, nil)
 		q.Header.Set("Accept", "text/html")
 		res, err := c.Do(q)
+		if t, ok := err.(net.Error); ok && t.Timeout() {
+			return "" // It builds the first page now. The caller asks again.
+		}
 		if err != nil {
 			continue
 		}

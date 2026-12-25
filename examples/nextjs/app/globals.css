@@ -1,0 +1,11 @@
+* { box-sizing: border-box; margin: 0; }
+body { background: #10251f; color: #eef3ea; font: 17px/1.6 "Segoe UI", "Noto Sans", system-ui, sans-serif; }
+main { max-width: 860px; margin: auto; padding: 60px 32px 120px; }
+h1 { font-size: 56px; line-height: 1.1; }
+a { color: #f2c14e; }
+.treks { list-style: none; padding: 0; margin: 36px 0; }
+.treks li { display: grid; grid-template-columns: 2fr 1fr 1fr 2fr; align-items: baseline; padding: 16px 0; border-top: 1px solid #2c4a40; }
+.treks span { color: #a9c0b4; }
+.packing { background: #18332b; border-radius: 14px; padding: 24px; margin-bottom: 30px; }
+.packing label { display: flex; gap: 10px; padding: 4px 0; }
+.packing p { color: #6f8a7d; margin-top: 10px; }
