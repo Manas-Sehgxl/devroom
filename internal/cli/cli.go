@@ -40,6 +40,7 @@ const usage = `Devroom: a shared room on top of the web app that your team build
   devroom join <invite>    join a room
   devroom status           show the rooms that are open on this computer
   devroom restore          put back a file from before a change
+  devroom agent add <name> connect your own Claude Code, Codex or Cursor
   devroom stop             close the rooms that are open on this computer
   devroom config           show or change your settings
   devroom key              add or replace your Sarvam API key
@@ -65,6 +66,10 @@ func Main(args []string) int {
 		status()
 	case "restore":
 		err = restore(args)
+	case "agent":
+		err = agent(ctx, args)
+	case "mcp":
+		err = mcp(ctx, os.Stdin, os.Stdout)
 	case "stop":
 		err = stopAll()
 	case "config":

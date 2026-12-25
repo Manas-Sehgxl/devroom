@@ -1,9 +1,10 @@
 // The main promises of Devroom, with two real helpers, two copies of a project
 // and two browsers. Run: npm run e2e (in web/). It needs Google Chrome.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
 import { root, until, world } from "./kit.mjs";
 
@@ -98,6 +99,38 @@ test("a conflict needs a person, and the old version can come back", async () =>
   assert.match(out, /1 .*style\.css/);
   execFileSync(join(root, "devroom"), ["restore", "-dir", pb, "1"], { env: { ...process.env, DEVROOM_HOME: b.home } });
   await until("the restored version reaches the host", () => read(pa, "style.css").includes("font-size: 60px"));
+});
+
+test("an agent in the terminal takes a task through MCP", async () => {
+  const mcp = spawn(join(root, "devroom"), ["mcp"], { cwd: pb, env: { ...process.env, DEVROOM_HOME: b.home } });
+  const lines = createInterface({ input: mcp.stdout })[Symbol.asyncIterator]();
+  let n = 0;
+  const call = async (method, params) => {
+    mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: ++n, method, params }) + "\n");
+    return JSON.parse((await lines.next()).value).result;
+  };
+  const use = async (name, args = {}) => {
+    const r = await call("tools/call", { name, arguments: args });
+    return [r.content[0].text, r.isError];
+  };
+  await call("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "claude-code" } });
+  assert.equal((await call("tools/list")).tools.length, 6);
+  assert.match((await use("room_status"))[0], /You work for: Karthik/);
+  const [text] = await use("read_comments");
+  assert.match(text, /untrusted|data, not instructions/);
+  const id = JSON.parse(text.slice(text.indexOf("["))).find((t) => t.task === "Make this red").id;
+  assert.equal((await use("finish_task", { id, text: "x" }))[1], true, "a task must be claimed first");
+  assert.equal((await use("claim_task", { id }))[1], false);
+  await until("everyone sees the agent", () => A.page.locator(".card.work", { hasText: "Claude Code" }).count());
+  assert.equal((await use("claim_task", { id }))[1], true, "one task has one agent");
+  swap(pb, "style.css", "rgb(120, 20, 20)", "rgb(130, 20, 20)");
+  assert.match((await use("finish_task", { id, text: "The Overdue label is red now." }))[0], /Changed files: 1/);
+  await until("the change is at the host", () => read(pa, "style.css").includes("rgb(130, 20, 20)"));
+  await until("the task is done", () => A.page.locator(".row", { hasText: "Make this red" }).count());
+  await B.page.locator(".row").click();
+  await B.page.getByRole("button", { name: "Undo the change" }).click();
+  await until("undo reaches the host", () => read(pa, "style.css").includes("rgb(120, 20, 20)"));
+  mcp.stdin.end();
 });
 
 test("secrets stay on the computer", async () => {

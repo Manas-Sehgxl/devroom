@@ -68,9 +68,10 @@ type Helper struct {
 	running  map[string]context.CancelFunc
 	undo     map[string]bool
 	appURL   string
-	asking   map[string]bool // questions that Sarvam reads now
-	news     []string        // what others did while this person was away
-	summary  string          // the news in a few sentences, from Sarvam
+	outside  map[string]*outside // tasks that an agent in the terminal has
+	asking   map[string]bool     // questions that Sarvam reads now
+	news     []string            // what others did while this person was away
+	summary  string              // the news in a few sentences, from Sarvam
 	lastSeen string
 	met      bool // the first state of the room arrived
 	models   []string
@@ -81,7 +82,7 @@ type Helper struct {
 
 func New(o Options) *Helper {
 	h := &Helper{Options: o, me: o.Me, tr: map[string]string{}, trBusy: map[string]bool{}, mine: map[string]p.Agent{},
-		running: map[string]context.CancelFunc{}, undo: map[string]bool{}, asking: map[string]bool{}, store: config.ProjectDir(o.Project.Dir)}
+		running: map[string]context.CancelFunc{}, undo: map[string]bool{}, asking: map[string]bool{}, outside: map[string]*outside{}, store: config.ProjectDir(o.Project.Dir)}
 	if o.HasProject {
 		h.agents = agents.Find(o.Sarvam, o.Model)
 	}
@@ -353,9 +354,10 @@ func (h *Helper) translate() {
 func (h *Helper) tellAgents() {
 	h.mu.Lock()
 	all := make([]p.Agent, 0, len(h.mine))
-	for _, a := range h.agents {
-		all = append(all, h.mine[a.Kind()])
+	for _, a := range h.mine {
+		all = append(all, a)
 	}
+	slices.SortFunc(all, func(a, b p.Agent) int { return strings.Compare(b.Kind, a.Kind) })
 	h.mu.Unlock()
 	if len(all) > 0 {
 		go h.Room.Do(p.Message{Type: p.Agents, Agents: all})
@@ -395,20 +397,24 @@ func (h *Helper) Send(id, kind string) error {
 	return nil
 }
 
-func (h *Helper) work(ctx context.Context, a agents.Agent, t p.Thread) {
-	// The room must accept the claim first. Another agent can be faster.
-	for end := time.Now().Add(10 * time.Second); ; time.Sleep(30 * time.Millisecond) {
+// claimed waits until the room gives a task to this person. Another agent can be faster.
+func (h *Helper) claimed(id string) (t p.Thread, ok bool) {
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(30 * time.Millisecond) {
 		h.mu.Lock()
-		i := slices.IndexFunc(h.threads, func(x p.Thread) bool { return x.ID == t.ID })
-		k := *h.threads[i].Task
-		me := h.me.ID
+		i := slices.IndexFunc(h.threads, func(x p.Thread) bool { return x.ID == id })
+		t = h.threads[i]
+		k, me := *t.Task, h.me.ID
 		h.mu.Unlock()
-		if k.State == p.Working && k.Owner == me {
-			break
+		if k.State == p.Working {
+			return t, k.Owner == me
 		}
-		if time.Now().After(end) || k.State == p.Working {
-			return
-		}
+	}
+	return t, false
+}
+
+func (h *Helper) work(ctx context.Context, a agents.Agent, t p.Thread) {
+	if _, ok := h.claimed(t.ID); !ok {
+		return
 	}
 	before, began := h.snapshot(), time.Now()
 	set := func(state, file string) {
