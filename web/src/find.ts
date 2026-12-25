@@ -3,7 +3,13 @@
 import type { Target } from "./types";
 
 const clip = (s: string, n = 80) => s.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069\s]+/gu, " ").trim().slice(0, n);
-export const textOf = (e: Element) => clip((e as HTMLElement).innerText ?? e.textContent ?? "") || clip(e.getAttribute("aria-label") ?? e.getAttribute("alt") ?? e.getAttribute("placeholder") ?? "");
+const own = (e: Element) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
+// textOf names an element as a person would. A chart or a section with a label is not the sum of the texts in it.
+export const textOf = (e: Element) => {
+  const name = clip(e.getAttribute("aria-label") ?? "");
+  if (name && !own(e)) return name;
+  return clip((e as HTMLElement).innerText ?? e.textContent ?? "") || name || clip(e.getAttribute("alt") ?? e.getAttribute("placeholder") ?? "");
+};
 const testId = (e: Element) => e.getAttribute("data-testid") ?? e.getAttribute("data-test") ?? "";
 // Libraries make IDs such as ":r1:" that change on each load.
 const goodId = (e: Element) => (e.id && !/[:«»]|\d{3,}/.test(e.id) && e.id.length < 80 ? e.id : "");
@@ -113,8 +119,6 @@ export function find(t: Target): Element | null {
   // The text changed, for example because an agent did the task. The place is the best clue then.
   return at && at.localName === t.tag && (!t.near || headingBefore(at) === t.near) ? at : null;
 }
-
-const own = (e: Element) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
 
 // outline lists what a person can see on the page, so that a request in a document can be put on its element.
 export function outline(page: string): Target[] {
