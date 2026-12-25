@@ -584,7 +584,7 @@ func (h *Helper) keepUndo(id string, before map[string]string, began time.Time) 
 	return paths
 }
 
-// Undo puts back the files that my agent changed. It stops if a file changed after that.
+// Undo takes back the lines that my agent changed. Later changes in other lines stay.
 func (h *Helper) Undo(id string) error {
 	b, err := os.ReadFile(h.undoPath(id))
 	if err != nil {
@@ -599,28 +599,48 @@ func (h *Helper) Undo(id string) error {
 		return err
 	}
 	defer root.Close()
+	back := map[string]*string{}
 	for _, c := range all {
-		now, err := root.ReadFile(c.Path)
-		if (c.After == nil) != errors.Is(err, os.ErrNotExist) || (c.After != nil && string(now) != *c.After) {
+		b, err := root.ReadFile(c.Path)
+		now := string(b)
+		switch {
+		case (c.After == nil) != errors.Is(err, os.ErrNotExist):
 			return fmt.Errorf("%s changed after the agent finished, so Devroom did not undo the task", c.Path)
+		case c.After == nil || now == *c.After:
+			back[c.Path] = c.Before
+		case c.Before != nil: // Later changes in other lines stay.
+			text, bad := syncer.Merge(*c.After, now, *c.Before)
+			if len(bad) > 0 {
+				return fmt.Errorf("a later change in %s is in the same lines, so Devroom did not undo the task", c.Path)
+			}
+			back[c.Path] = &text
+		default:
+			return fmt.Errorf("the agent made %s, and it changed after that. Devroom did not undo the task", c.Path)
 		}
 	}
-	for _, c := range all {
-		if c.Before == nil {
-			err = root.Remove(c.Path)
+	for rel, text := range back {
+		if text == nil {
+			err = root.Remove(rel)
 		} else {
-			err = root.WriteFile(c.Path, []byte(*c.Before), 0o644)
+			mode := os.FileMode(0o644)
+			if i, e := root.Stat(rel); e == nil {
+				mode = i.Mode().Perm()
+			}
+			err = root.WriteFile(rel, []byte(*text), mode)
 		}
 		if err != nil {
 			return err
 		}
+	}
+	if h.sync != nil {
+		h.sync.Scan()
 	}
 	os.Remove(h.undoPath(id))
 	h.mu.Lock()
 	delete(h.undo, id)
 	h.mu.Unlock()
 	h.win.changed()
-	return h.Room.Do(p.Message{Type: p.Reply, ID: id, State: "agent", Role: h.me.Name, Text: "Undid this change."})
+	return h.Room.Do(p.Message{Type: p.Update, ID: id, State: p.Waiting}) // It is a task again.
 }
 
 // Start begins the work in the background. It ends with ctx.

@@ -4,6 +4,10 @@ A shared room on top of the web app that your team builds. Everyone sees the sam
 
 ![The Devroom window: two people, a live app with cursors, and a task board. The Sarvam agent works on a button.](docs/screenshot.png)
 
+A photo of a client's notes becomes comments, each on the element that it is about:
+
+![Five requests that Sarvam found in a photo of notes, four of them with their element on the page.](docs/notes.png)
+
 > This is an early version, and it changes each day. It is an entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
 ## What works now
@@ -12,7 +16,7 @@ A shared room on top of the web app that your team builds. Everyone sees the sam
 - **Live cursors** for each person, attached to page elements. Press `/` to say something next to your cursor.
 - **Comments on elements.** Press `C`, click an element, and type. A comment stays with its element when the page changes.
 - **Clear tasks from casual comments.** "yeh button dikhta hi nahi hai" becomes *Make the "Send invoice" button larger and brighter.* Sarvam Prism finds which comments are tasks, and Sarvam 105B writes them.
-- **Agents that change the code.** The built-in agent runs on Sarvam 105B, or on another Token Factory model that you choose. Devroom also starts Claude Code and Codex, if you have them. Each person can give a task to their own agents. You approve each task, and you can undo it.
+- **Agents that change the code.** The built-in agent runs on Sarvam 105B, or on another Token Factory model that you choose. Devroom also starts Claude Code and Codex, if you have them. Each person can give a task to their own agents. You approve each task. You can undo it later, and changes that other people made after it stay.
 - **Notes from a client become tasks.** Add a PDF, a Word file or a photo of notes. Sarvam Document AI reads it, and Sarvam 105B puts each request on the element that it is about. You check the list before your team gets it.
 - **Answers about the project.** "Ye purple wale bars kya dikhate hain?" is a question, not a task. Sarvam reads the code and answers in the thread.
 - **Code sync.** People who can edit get each other's changes in less than a second. Changes in different lines merge automatically. If two people change the same lines, Devroom asks. Sarvam can suggest a merge, and you read it before you use it. Devroom saves each file before it replaces it, and `devroom restore` puts it back.

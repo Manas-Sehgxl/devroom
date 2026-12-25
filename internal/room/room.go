@@ -318,7 +318,14 @@ func (r *Room) do(m *Member, c p.Message) (text *p.Thread, save bool, err error)
 		k.State, k.Agent, k.AgentK, k.Owner, k.Result, k.File, k.Kind = p.Working, p.Tidy(c.Text, 40), p.Tidy(c.State, 20), m.person.ID, "", "", "task"
 	case p.Update:
 		k := r.threads[i].Task
-		if k == nil || k.State != p.Working || k.Owner != m.person.ID {
+		if k == nil || k.Owner != m.person.ID {
+			return nil, false, errors.New("your agent does not have this task")
+		}
+		if c.State == p.Waiting && (k.State == p.Done || k.State == p.Failed) { // Its owner undid the change.
+			k.State, k.Agent, k.AgentK, k.Owner, k.Result, k.File = p.Waiting, "", "", "", "", ""
+			break
+		}
+		if k.State != p.Working {
 			return nil, false, errors.New("your agent does not have this task")
 		}
 		k.File = c.File

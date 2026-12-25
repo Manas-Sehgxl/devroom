@@ -1,0 +1,35 @@
+# Builds the program for each system when a version tag, such as v0.1.0, is pushed.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - name: Build
+        env:
+          CGO_ENABLED: 0
+        run: |
+          mkdir out
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os=${t%/*} arch=${t#*/} name=devroom
+            [ "$os" = windows ] && name=devroom.exe
+            GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "$name" ./cmd/devroom
+            if [ "$os" = windows ]; then zip -q "out/devroom_${os}_${arch}.zip" "$name" README.md
+            else tar czf "out/devroom_${os}_${arch}.tar.gz" "$name" README.md; fi
+            rm "$name"
+          done
+          cd out && sha256sum * > checksums.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" out/* --title "$TAG" --generate-notes

@@ -127,9 +127,13 @@ test("an agent in the terminal takes a task through MCP", async () => {
   assert.match((await use("finish_task", { id, text: "The Overdue label is red now." }))[0], /Changed files: 1/);
   await until("the change is at the host", () => read(pa, "style.css").includes("rgb(130, 20, 20)"));
   await until("the task is done", () => A.page.locator(".row", { hasText: "Make this red" }).count());
+  swap(pa, "style.css", "--line: #22323a", "--line: #223240"); // Another person changes the same file after the agent.
+  await until("the later change arrives", () => read(pb, "style.css").includes("#223240"));
   await B.page.locator(".row").click();
   await B.page.getByRole("button", { name: "Undo the change" }).click();
   await until("undo reaches the host", () => read(pa, "style.css").includes("rgb(120, 20, 20)"));
+  assert.ok(read(pa, "style.css").includes("#223240"), "undo must keep the later change");
+  await until("it is a task again", () => A.page.locator(".card.ask", { hasText: "Make this red" }).count());
   mcp.stdin.end();
 });
 

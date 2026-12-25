@@ -44,7 +44,7 @@ export async function world() {
       if (args[0] !== "join") h.invite = await find(/devroom join '([^']+)'/);
       return h;
     },
-    async open(name, url, size = { width: 1440, height: 900 }, opts = {}) {
+    async open(name, url, size = { width: 1440, height: 900 }, opts = process.env.SCALE ? { deviceScaleFactor: +process.env.SCALE } : {}) {
       const c = await browser.newContext({ viewport: size, ...opts });
       // The layer in the app uses a closed shadow root. Only this test opens it.
       await c.addInitScript(() => {
