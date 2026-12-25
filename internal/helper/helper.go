@@ -501,10 +501,17 @@ var mdLink = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
 // clean removes the paths of this computer from the text of an agent.
 func (h *Helper) clean(s string) string {
 	s = mdLink.ReplaceAllString(s, "$1")
-	s = strings.ReplaceAll(s, h.Project.Dir+string(filepath.Separator), "")
-	s = strings.ReplaceAll(s, h.Project.Dir, "the project")
-	if home, err := os.UserHomeDir(); err == nil && len(home) > 3 {
-		s = strings.ReplaceAll(s, home, "~")
+	hide := func(dir, inside, itself string) {
+		real, _ := filepath.EvalSymlinks(dir)
+		for _, d := range []string{real, dir, filepath.ToSlash(real), filepath.ToSlash(dir)} {
+			if len(d) > 3 {
+				s = strings.NewReplacer(d+"/", inside, d+`\`, inside, d, itself).Replace(s)
+			}
+		}
+	}
+	hide(h.Project.Dir, "", "the project")
+	if home, err := os.UserHomeDir(); err == nil {
+		hide(home, "~/", "~")
 	}
 	return p.Tidy(s, p.MaxText)
 }

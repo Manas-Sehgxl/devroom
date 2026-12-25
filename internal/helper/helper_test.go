@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -21,13 +22,24 @@ func fresh(t *testing.T) *Helper {
 	if !ok {
 		t.Fatal("no project")
 	}
-	return New(Options{Project: pr, HasProject: true, Me: p.Person{Name: "A", Lang: "en"}})
+	h := New(Options{Project: pr, HasProject: true, Me: p.Person{Name: "A", Lang: "en"}})
+	t.Cleanup(func() { // Windows cannot delete a folder that is open.
+		if h.sync != nil {
+			stop := make(chan struct{})
+			close(stop)
+			h.sync.Watch(stop)
+		}
+	})
+	return h
 }
 
 func TestCleanHidesPaths(t *testing.T) {
 	h := fresh(t)
 	home, _ := os.UserHomeDir()
 	got := h.clean("Changed [style.css](" + h.Project.Dir + "/style.css), " + h.Project.Dir + "/a/b.js and " + home + "/x.")
+	if s := h.clean(filepath.Join(h.Project.Dir, "c.js")); s != "c.js" {
+		t.Fatal(s)
+	}
 	if strings.Contains(got, h.Project.Dir) || strings.Contains(got, home) || !strings.HasPrefix(got, "Changed style.css, a/b.js") {
 		t.Fatal(got)
 	}

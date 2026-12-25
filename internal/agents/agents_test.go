@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -84,6 +85,9 @@ func TestSarvamAgent(t *testing.T) {
 }
 
 func TestClaudeAdapter(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in for claude is a shell script")
+	}
 	bin, dir := t.TempDir(), project(t)
 	os.WriteFile(filepath.Join(bin, "claude"), []byte(`#!/bin/sh
 cat > got.txt; env > env.txt
