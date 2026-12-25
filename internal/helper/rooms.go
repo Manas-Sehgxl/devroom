@@ -68,6 +68,9 @@ func recent() []Entry {
 	return all[:min(len(all), 6)]
 }
 
+// InviteLink is the link that the host can send.
+func (h *Helper) InviteLink() string { h.mu.Lock(); defer h.mu.Unlock(); return h.Invite }
+
 // URL is the private address of the window.
 func (h *Helper) URL() string {
 	return fmt.Sprintf("http://localhost:%d/#%s", h.win.Port, h.win.Token)

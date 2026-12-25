@@ -123,7 +123,7 @@ func (Codex) Name() string { return "Codex" }
 
 func (Codex) Run(ctx context.Context, j Job) (string, error) {
 	var result, problem string
-	err := lines(ctx, j, "codex", []string{"exec", "--json", "--sandbox", "workspace-write", "--skip-git-repo-check", "-"}, func(b []byte) {
+	err := lines(ctx, j, "codex", []string{"exec", "--json", "--ephemeral", "--sandbox", "workspace-write", "--skip-git-repo-check", "-"}, func(b []byte) {
 		var e struct {
 			Type  string `json:"type"`
 			Error struct {

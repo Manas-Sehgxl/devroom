@@ -53,7 +53,7 @@ func (h *Helper) Ask(id string) error {
 		a := &agents.Sarvam{API: h.Sarvam, Model: model}
 		s, err := a.Answer(ctx, agents.Job{Dir: h.Project.Dir, Element: about(t.Target), Comments: said, Report: func(string, string) {}})
 		if err == nil {
-			err = h.Room.Do(p.Message{Type: p.Reply, ID: id, State: "agent", Role: "Sarvam", Text: p.Tidy(s, p.MaxText)})
+			err = h.Room.Do(p.Message{Type: p.Reply, ID: id, State: "agent", Role: "Sarvam", Text: h.clean(s)})
 		}
 		h.mu.Lock()
 		delete(h.asking, id)

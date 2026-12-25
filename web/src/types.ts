@@ -43,6 +43,7 @@ export type State = {
   languages: Record<string, string>;
   rooms: RoomEntry[];
   invite?: string;
+  tunnel?: "" | "none" | "starting" | "on";
   password?: boolean;
   joinRole?: Role;
 };

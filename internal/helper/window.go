@@ -184,8 +184,8 @@ func (w *window) socket(rw http.ResponseWriter, q *http.Request) {
 				}
 			}
 		}
-		if r.Type == "suggest" || r.Type == "catchUp" {
-			go do() // Sarvam needs some seconds. Other commands must not wait.
+		if r.Type == "suggest" || r.Type == "catchUp" || r.Type == "tunnel" {
+			go do() // These need some seconds. Other commands must not wait.
 		} else {
 			do()
 		}
@@ -258,6 +258,13 @@ func (w *window) state() []byte {
 		"app":       map[string]any{"url": h.appURL, "ready": h.app.ready(), "script": h.Project.Script, "project": h.HasProject, "dir": h.Project.Dir},
 		"languages": p.Languages, "rooms": rooms}
 	if h.Host != nil {
+		s["tunnel"] = map[bool]string{true: "none"}[h.RelayPort == 0]
+		if h.public != "" {
+			s["tunnel"] = "on"
+		}
+		if h.public == "starting" {
+			s["tunnel"] = "starting"
+		}
 		s["invite"], s["password"], s["joinRole"] = h.Invite, h.Host.HasPassword(), h.Host.Room.DefaultRole()
 	}
 	b, _ := json.Marshal(s)
@@ -288,6 +295,8 @@ func (w *window) handle(r request) (any, error) {
 		return nil, h.Undo(r.ID)
 	case "lang", "name", "speak", "model":
 		return nil, h.settings(r.Type, r.Value)
+	case "tunnel":
+		return nil, h.Tunnel(h.ctx)
 	case "ask":
 		return nil, h.Ask(r.ID)
 	case "catchUp":

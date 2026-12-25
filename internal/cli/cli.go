@@ -198,6 +198,7 @@ func open(ctx context.Context, args []string) error {
 	c := flags(f)
 	listen := f.String("listen", "127.0.0.1:0", "address of the built-in relay")
 	public := f.String("public", "", "public address of the built-in relay, such as your tunnel")
+	tunnel := f.Bool("tunnel", false, "make an invite for other computers with cloudflared")
 	remote := f.String("relay", c.set.Relay, "use this relay, not the built-in one")
 	role := f.String("role", cmp.Or(c.set.Role, p.Comment), "what a new person can do: view, comment or edit")
 	f.Usage = func() { fmt.Fprint(f.Output(), usage, "\nFlags:\n"); f.PrintDefaults() }
@@ -222,7 +223,7 @@ func open(ctx context.Context, args []string) error {
 	if !p.Can(*role, p.View) || *role == p.Host {
 		return errors.New("-role must be view, comment or edit")
 	}
-	if *public != "" {
+	if *public != "" || *tunnel {
 		*remote = ""
 	}
 	base := *remote
@@ -232,7 +233,11 @@ func open(ctx context.Context, args []string) error {
 			return err
 		}
 		defer s.Close()
-		base = fmt.Sprintf("http://127.0.0.1:%d", l.Addr().(*net.TCPAddr).Port)
+		port := l.Addr().(*net.TCPAddr).Port
+		base = fmt.Sprintf("http://127.0.0.1:%d", port)
+		if *public == "" {
+			o.RelayPort = port
+		}
 	}
 	key, err := secure.Identity(config.Dir())
 	if err != nil {
@@ -268,9 +273,15 @@ func open(ctx context.Context, args []string) error {
 	out, hangUp := context.WithCancel(context.Background()) // Ends after the goodbye.
 	defer hangUp()
 	go o.Host.Run(out, h.Online)
-	fmt.Printf("\n  %s is open in Devroom.\n\n  Window   %s\n  Invite   devroom join '%s'\n\n", o.Project.Name, h.URL(), o.Invite)
-	if *public == "" && *remote == "" {
-		fmt.Print("  The invite works only on this computer. For other computers, use -public or -relay.\n")
+	if *tunnel {
+		fmt.Println("Getting a public address…")
+		if err := h.Tunnel(ctx); err != nil {
+			return err
+		}
+	}
+	fmt.Printf("\n  %s is open in Devroom.\n\n  Window   %s\n  Invite   devroom join '%s'\n\n", o.Project.Name, h.URL(), h.InviteLink())
+	if *public == "" && *remote == "" && !*tunnel {
+		fmt.Print("  The invite works only on this computer. For other computers, click Invite in the window, or use -tunnel.\n")
 	}
 	if o.Sarvam == nil {
 		fmt.Print("  There is no Sarvam key. Run \"devroom key\" to get clear tasks, translation and the Sarvam agent.\n")

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -39,6 +40,7 @@ type Options struct {
 	Model      string
 	Speak      bool
 	Invite     string     // shown to the host
+	RelayPort  int        // port of the built-in relay, or 0
 	Host       *link.Host // nil for a teammate
 }
 
@@ -75,7 +77,8 @@ type Helper struct {
 	lastSeen string
 	met      bool // the first state of the room arrived
 	models   []string
-	noSync   bool // this person switched the code sync off
+	public   string // address of the tunnel, or "starting"
+	noSync   bool   // this person switched the code sync off
 	saveWait *time.Timer
 	ctx      context.Context
 }
@@ -443,9 +446,9 @@ func (h *Helper) work(ctx context.Context, a agents.Agent, t p.Thread) {
 		h.sync.Scan() // Share the changes now, before the task is done.
 	}
 	changed := h.keepUndo(t.ID, before, began)
-	m := p.Message{Type: p.Update, ID: t.ID, State: p.Done, Text: p.Tidy(summary, p.MaxText), File: first(changed)}
+	m := p.Message{Type: p.Update, ID: t.ID, State: p.Done, Text: h.clean(summary), File: first(changed)}
 	if err != nil {
-		m.State, m.Text = p.Failed, p.Tidy(err.Error(), p.MaxText)
+		m.State, m.Text = p.Failed, h.clean(err.Error())
 	}
 	h.mu.Lock()
 	h.mine[a.Kind()] = p.Agent{Kind: a.Kind(), Name: a.Name(), State: "idle"}
@@ -458,6 +461,19 @@ func (h *Helper) work(ctx context.Context, a agents.Agent, t p.Thread) {
 		time.Sleep(time.Second)
 	}
 	h.win.changed()
+}
+
+var mdLink = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
+
+// clean removes the paths of this computer from the text of an agent.
+func (h *Helper) clean(s string) string {
+	s = mdLink.ReplaceAllString(s, "$1")
+	s = strings.ReplaceAll(s, h.Project.Dir+string(filepath.Separator), "")
+	s = strings.ReplaceAll(s, h.Project.Dir, "the project")
+	if home, err := os.UserHomeDir(); err == nil && len(home) > 3 {
+		s = strings.ReplaceAll(s, home, "~")
+	}
+	return p.Tidy(s, p.MaxText)
 }
 
 func first(all []string) string {

@@ -140,10 +140,14 @@ function Invite({ s }: { s: State }) {
         </button>
       </div>
       {near && (
-        <p className="hint">
-          This link works only on this computer. For other computers, start Devroom with <code>-public</code> and your tunnel address.
-        </p>
+        <div className="far">
+          <p>This link works only on this computer.</p>
+          <button className="btn" disabled={s.tunnel === "starting"} onClick={() => ask("tunnel")}>
+            {s.tunnel === "starting" ? "Getting a public address…" : "Make a link for other computers"}
+          </button>
+        </div>
       )}
+      {s.tunnel === "on" && <p>This link works from any computer until you close the room. It goes through Cloudflare, which cannot read your room.</p>}
       <label>
         New people
         <select value={s.joinRole} onChange={(e) => ask("joinRole", "", e.target.value)}>

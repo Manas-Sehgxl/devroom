@@ -57,7 +57,7 @@ func (h *Helper) fromAgent(r AgentRequest) (string, error) {
 	case "read_comments":
 		return h.describeThreads(r.ID)
 	case "reply_to_comment":
-		text := p.Tidy(r.Text, p.MaxText)
+		text := h.clean(r.Text)
 		if text == "" {
 			return "", errors.New("the reply is empty")
 		}
@@ -66,12 +66,12 @@ func (h *Helper) fromAgent(r AgentRequest) (string, error) {
 		if r.State != "idle" && r.State != "thinking" && r.State != "editing" {
 			return "", errors.New("state must be idle, thinking or editing")
 		}
-		h.setAgent(p.Agent{Kind: kind, Name: name, State: r.State, File: p.Tidy(r.File, 200), Thread: h.taskOf(kind)})
+		h.setAgent(p.Agent{Kind: kind, Name: name, State: r.State, File: p.Tidy(h.clean(r.File), 200), Thread: h.taskOf(kind)})
 		return "Shown in the room.", nil
 	case "claim_task":
 		return h.claimOutside(r.ID, kind, name)
 	case "finish_task":
-		return h.finishOutside(r.ID, kind, name, p.Tidy(r.Text, p.MaxText), r.State == "failed")
+		return h.finishOutside(r.ID, kind, name, h.clean(r.Text), r.State == "failed")
 	}
 	return "", errors.New("unknown tool")
 }
