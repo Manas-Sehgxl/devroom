@@ -113,27 +113,30 @@ func (h *Helper) missed() (facts []string) {
 	}
 	for _, t := range h.threads {
 		was, known := old[t.ID]
-		where := ""
-		if t.Target != nil && t.Target.Text != "" {
-			where = fmt.Sprintf(" on %q", t.Target.Text)
-		}
+		var said []string
 		for _, n := range t.Notes[min(was.Notes, len(t.Notes)):] {
 			if n.By != h.me.ID || n.Agent {
-				facts = append(facts, fmt.Sprintf("%s wrote%s: %q", n.Name, where, n.Text))
+				said = append(said, fmt.Sprintf("%s wrote: %q.", n.Name, n.Text))
 			}
 		}
-		k := t.Task
-		if k == nil || (known && k.State == was.State) {
+		if k := t.Task; k != nil && !(known && k.State == was.State) {
+			switch {
+			case k.State == p.Done:
+				said = append(said, fmt.Sprintf("DONE by %s: %q.", k.Agent, k.Text))
+			case k.State == p.Failed:
+				said = append(said, fmt.Sprintf("FAILED, %s could not do it: %q.", k.Agent, k.Text))
+			case k.State == p.Waiting && k.Kind == "task" && t.Notes[0].By != h.me.ID:
+				said = append(said, fmt.Sprintf("NOT DONE YET, someone must approve the task: %q.", k.Text))
+			}
+		}
+		if len(said) == 0 {
 			continue
 		}
-		switch {
-		case k.State == p.Done:
-			facts = append(facts, fmt.Sprintf("%s finished the task %q", k.Agent, k.Text))
-		case k.State == p.Failed:
-			facts = append(facts, fmt.Sprintf("%s could not finish the task %q", k.Agent, k.Text))
-		case k.State == p.Waiting && k.Kind == "task" && t.Notes[0].By != h.me.ID:
-			facts = append(facts, fmt.Sprintf("the task %q waits for an OK", k.Text))
+		where := "the page"
+		if t.Target != nil && t.Target.Text != "" {
+			where = fmt.Sprintf("%q", t.Target.Text)
 		}
+		facts = append(facts, "About "+where+". "+strings.Join(said, " "))
 	}
 	return facts[max(0, len(facts)-40):]
 }

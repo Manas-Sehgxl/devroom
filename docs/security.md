@@ -48,7 +48,7 @@ A teammate's change to `package.json`, `vite.config.js`, `CLAUDE.md`, `AGENTS.md
 
 - A comment never starts an agent. The owner of the agent must click **Send**.
 - Text from the room goes to an agent as data, with a warning. A clever text can still mislead a model, so read the task before you send it.
-- The Sarvam agent can list, search, read and change source files. It cannot open private files or start programs.
+- The Sarvam agent can list, search, read and change source files. It cannot open private files or start programs. It writes its changes together at the end, so a failed run does not change your app.
 - Claude Code runs with file tools only. Codex runs in its own sandbox, which permits changes in the project.
 - Agents that connect through MCP run in your terminal with the permissions that you gave them there.
 

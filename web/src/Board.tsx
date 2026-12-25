@@ -181,7 +181,7 @@ function Card({ s, t, open, setOpen, lost }: { s: State; t: Thread; open: boolea
       )}
       {k.state === "failed" && (
         <p className="why">
-          {k.agent} did not finish. {k.result}
+          {k.agent} did not finish. {k.result && k.result[0].toUpperCase() + k.result.slice(1) + (/[.!?]$/.test(k.result) ? "" : ".")}
         </p>
       )}
       {k.state === "done" && k.result && (
