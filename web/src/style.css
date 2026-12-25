@@ -49,10 +49,11 @@ button.rm:not(:hover) .rn i { opacity: 0.55; }
 .nwf { margin-top: 10px; padding: 0 2px; display: grid; gap: 7px; }
 .nwf label { font-size: 14px; color: var(--soft); }
 .nwf div { display: flex; gap: 6px; justify-content: flex-end; }
-.self { margin-top: auto; padding: 14px 8px 0; display: flex; gap: 10px; align-items: center; min-width: 0; }
-.self div { min-width: 0; }
-.self b { display: block; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.self select { background: none; border: 0; padding: 0; margin-left: -4px; color: var(--dim); font-size: 13px; cursor: pointer; }
+.self { margin-top: auto; padding-top: 12px; position: relative; }
+.self .pp { width: 100%; border-radius: 13px; padding: 8px; }
+.self .pp:hover, .self .pp[aria-expanded="true"] { background: #142026; }
+.pop.wide.up { top: auto; bottom: calc(100% + 6px); right: auto; left: 0; width: 370px; }
+.pop input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--orange); }
 option { background: #17242a; color: var(--text); }
 
 /* People and agents */
@@ -120,6 +121,10 @@ iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff;
 .chip button:hover { background: rgb(255 255 255 / 0.12); }
 .go { width: 36px; height: 36px; border-radius: 10px; background: var(--orange); color: #1f0d02; display: grid; place-items: center; flex: none; transition: background 0.15s; }
 .go:disabled { background: #263943; color: var(--dim); }
+.mic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--soft); }
+.mic:hover { background: #263943; color: #fff; }
+.mic.on { background: #ff6b5e; color: #2a0704; animation: pulse 0.8s var(--out) infinite alternate; }
+.mic.busy { animation: pulse 0.5s var(--out) infinite alternate; }
 .page { position: absolute; left: 14px; top: 12px; font-size: 13px; border-radius: 7px; padding: 2px 8px; background: rgb(10 17 20 / 0.82); color: var(--soft); }
 .page:empty { display: none; }
 .empty { height: 100%; display: grid; place-content: center; justify-items: start; gap: 10px; max-width: 460px; margin: auto; padding: 0 24px 60px; color: var(--soft); }
@@ -167,7 +172,7 @@ kbd { font: 600 13px var(--body); background: var(--lift); border: 1px solid var
 .fail .btn.send { background: #ff9d95; color: #2e0a08; }
 .split { position: relative; display: flex; }
 .split .btn:first-child:not(:only-child) { border-radius: 9px 0 0 9px; }
-.arrow { border-radius: 0 9px 9px 0; padding: 7px 7px; margin-left: 1px; }
+.card .btn.arrow { border-radius: 0 9px 9px 0; padding: 7px 6px; margin-left: 1px; }
 .nm { display: flex; align-items: center; gap: 9px; color: var(--text); font-weight: 500; }
 .nm i { width: 10px; height: 10px; border-radius: 3px; }
 .notes { list-style: none; padding: 11px 0 0; margin-top: 12px; border-top: 1px solid rgb(255 255 255 / 0.1); display: grid; gap: 8px; color: var(--text); overflow-wrap: anywhere; }
@@ -194,13 +199,15 @@ kbd { font: 600 13px var(--body); background: var(--lift); border: 1px solid var
 @media (max-width: 1240px) {
   .room { grid-template-columns: 190px minmax(0, 1fr) 322px; }
   .who { gap: 12px; }
-  .pp > span:last-child { display: none; }
+  .who .pp > span:last-child { display: none; }
 }
 @media (max-width: 900px) {
   body { overflow: auto; }
   .room { height: auto; grid-template: auto auto 72vh auto / minmax(0, 1fr); }
   .rail { grid-row: auto; padding: 16px 14px 4px; }
-  .rail h3, .self { display: none; }
+  .rail h3 { display: none; }
+  .self { margin: 0; }
+  .pop.wide.up { bottom: auto; top: 100%; }
   .logo { padding-bottom: 12px; }
   .rail ul { display: flex; overflow-x: auto; }
   .rail li { flex: none; }
@@ -251,3 +258,8 @@ pre { background: #2a2310; color: #ffe9b0; border-radius: 10px; padding: 11px 13
 pre.theirs { background: #10283a; color: #bfe8ff; }
 .look footer { display: flex; gap: 8px; flex-wrap: wrap; }
 .end { margin-left: auto; }
+.btn.sky { background: #6cb2ff; color: #04192e; font-weight: 700; }
+.card.news { background: #10283a; border-color: #28536f; color: #b9d9ee; }
+.card.news .words { margin-top: 0; }
+.card.news .by { margin: 0 0 5px; color: #8cc8ff; }
+.fromsarvam { color: #ffb78d; }

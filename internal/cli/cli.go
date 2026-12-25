@@ -142,7 +142,7 @@ func (c *common) options() (o helper.Options, err error) {
 		}
 		o.App, o.Project.Static = u.Scheme+"://"+u.Host, false
 	}
-	o.Sarvam, o.Model = sarvam.Load(), c.set.Model
+	o.Sarvam, o.Model, o.Speak = sarvam.Load(), c.set.Model, c.set.Speak
 	return o, nil
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ask, closeLook, useStore } from "./store";
+import { ask, closeLook, slow, useStore } from "./store";
 import type { Versions } from "./types";
 
 // Look compares my version of a file with the version of a teammate.
@@ -7,8 +7,15 @@ export function Look({ v }: { v: Versions }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState(v.draft);
-  const { state } = useStore();
+  const { state, hint, busy } = useStore();
+  useEffect(() => {
+    if (hint?.path === v.path) setText(hint.text), setEdit(true);
+  }, [hint, v.path]);
   useEffect(() => ref.current?.showModal(), []);
+  const area = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (edit && area.current) area.current.scrollTop = Math.max(0, ((v.hunks?.[0]?.line ?? 1) - 4) * 21.6); // Show the conflict first.
+  }, [edit, v]);
   const still = state?.code?.items.some((i) => i.path === v.path);
   useEffect(() => {
     if (!still) closeLook();
@@ -21,8 +28,9 @@ export function Look({ v }: { v: Versions }) {
   return (
     <dialog ref={ref} className="look" onClose={closeLook} aria-labelledby="lookt">
       <h2 id="lookt">{v.path}</h2>
+      {edit && hint && <p className="fromsarvam">Sarvam wrote this from both versions. Read it before you use it.</p>}
       {edit ? (
-        <textarea aria-label="Merged file" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea ref={area} aria-label="Merged file" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
       ) : v.theirs === null || v.mine === null ? (
         <div className="hunks">
           <p>{v.theirs === null ? `${them} deleted this file.` : "You do not have this file now."}</p>
@@ -62,9 +70,16 @@ export function Look({ v }: { v: Versions }) {
               {ok ? "Keep my version" : "Keep mine"}
             </button>
             {!ok && v.mine !== null && v.theirs !== null && (
-              <button className="btn" onClick={() => setEdit(true)}>
-                Edit by hand
-              </button>
+              <>
+                {state?.sarvam && (
+                  <button className="btn" disabled={busy === "suggest"} onClick={() => slow("suggest", v.path)}>
+                    {busy === "suggest" ? "Sarvam is merging…" : "Ask Sarvam to merge"}
+                  </button>
+                )}
+                <button className="btn" onClick={() => (setText(v.draft), setEdit(true))}>
+                  Edit by hand
+                </button>
+              </>
             )}
           </>
         )}

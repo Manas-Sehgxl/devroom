@@ -119,6 +119,8 @@ func (h *Helper) code(r request) (any, error) {
 	case "look":
 		v, err := h.sync.Look(r.ID)
 		return map[string]any{"type": "versions", "versions": v}, err
+	case "suggest":
+		return h.suggest(r.ID)
 	case "backups":
 		return h.backups()
 	case "restore":

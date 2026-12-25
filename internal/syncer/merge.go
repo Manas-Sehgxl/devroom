@@ -15,6 +15,7 @@ type Hunk struct {
 	Line   int      `json:"line"` // first line in my version, from 1
 	Mine   []string `json:"mine"`
 	Theirs []string `json:"theirs"`
+	at, n  int      // lines of the result that hold my version
 }
 
 // Merge combines two versions that started from base. If both changed the same
@@ -46,7 +47,7 @@ func Merge(base, mine, theirs string) (text string, conflicts []Hunk) {
 	for ea > lo && eb > lo && a[ea-1] == b[eb-1] {
 		ea, eb = ea-1, eb-1
 	}
-	return mine, []Hunk{{lo + 1, trim(a[lo:ea]), trim(b[lo:eb])}}
+	return mine, []Hunk{{lo + 1, trim(a[lo:ea]), trim(b[lo:eb]), lo, ea - lo}}
 }
 
 // gitAgrees asks Git for a second opinion. It works on copies in a temporary
@@ -106,7 +107,7 @@ func merge(o, a, b []string) (out []string, conflicts []Hunk) {
 		case slices.Equal(pb, po), slices.Equal(pa, pb):
 			out = append(out, pa...)
 		default:
-			conflicts = append(conflicts, Hunk{x + 1, trim(pa), trim(pb)})
+			conflicts = append(conflicts, Hunk{x + 1, trim(pa), trim(pb), len(out), len(pa)})
 			out = append(out, pa...)
 		}
 		i, x, y = k, x2, y2
@@ -121,6 +122,29 @@ func trim(all []string) []string {
 		}
 	}
 	return out
+}
+
+// Fill puts one answer in the place of each conflict of a merged text.
+func Fill(text string, conflicts []Hunk, answer func(before string, h Hunk, after string) (string, error)) (string, error) {
+	all := strings.SplitAfter(text, "\n")
+	var out strings.Builder
+	last := 0
+	for _, h := range conflicts {
+		end := h.at + h.n
+		out.WriteString(strings.Join(all[last:h.at], ""))
+		s, err := answer(strings.Join(all[max(0, h.at-25):h.at], ""), h, strings.Join(all[end:min(len(all), end+25)], ""))
+		if err != nil {
+			return "", err
+		}
+		s = strings.Trim(s, "\n")
+		if s != "" && end < len(all) {
+			s += "\n"
+		}
+		out.WriteString(s)
+		last = end
+	}
+	out.WriteString(strings.Join(all[last:], ""))
+	return out.String(), nil
 }
 
 // Diff lists the parts that are different between two versions.
@@ -141,7 +165,7 @@ func Diff(mine, theirs string) []Hunk {
 		if k < len(a) {
 			y2 = m[k]
 		}
-		if h := (Hunk{x + 1, trim(a[x:k]), trim(b[y:y2])}); len(h.Mine)+len(h.Theirs) > 0 {
+		if h := (Hunk{x + 1, trim(a[x:k]), trim(b[y:y2]), x, k - x}); len(h.Mine)+len(h.Theirs) > 0 {
 			out = append(out, h)
 		}
 		x, y = k, y2

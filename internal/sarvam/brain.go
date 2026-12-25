@@ -55,7 +55,7 @@ func (c *Client) kind(ctx context.Context, text string) (string, error) {
 		"kind": map[string]any{"type": "choice", "instructions": "What does the last comment want?", "criteria": map[string]string{
 			"task":     "It asks for a change to the page, or reports something that is wrong with it, also as a hint or a polite question",
 			"question": "It asks for information, and wants no change",
-			"chat":     "It is praise, a greeting, or talk that needs no work",
+			"chat":     "It is praise, a greeting, or talk that needs no work, or it asks a teammate by name to look at something or to decide",
 		}}}}, &out)
 	return out.Answers["kind"].Choice, err
 }

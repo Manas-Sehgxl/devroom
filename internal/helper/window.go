@@ -67,12 +67,41 @@ func (w *window) ServeHTTP(rw http.ResponseWriter, q *http.Request) {
 	hd.Set("Cache-Control", "no-store")
 	// Frames can show any local port, because the app has its own port.
 	hd.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; media-src blob:; frame-src http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	if q.URL.Path == "/voice" {
+		w.voice(rw, q)
+		return
+	}
 	if q.URL.Path == "/ws" {
 		w.socket(rw, q)
 		return
 	}
 	files, _ := fs.Sub(web.Files, "dist")
 	http.FileServerFS(files).ServeHTTP(rw, q)
+}
+
+func (w *window) check(token string) bool {
+	return subtle.ConstantTimeCompare([]byte(token), []byte(w.Token)) == 1
+}
+
+func (w *window) allowed(q *http.Request) bool {
+	return w.check(strings.TrimPrefix(q.Header.Get("Authorization"), "Bearer "))
+}
+
+// open returns how many windows are open.
+func (w *window) open() int { w.mu.Lock(); defer w.mu.Unlock(); return len(w.tabs) }
+
+// sendOne sends to one window only, so a sound does not play two times.
+func (w *window) sendOne(v any) {
+	b, _ := json.Marshal(v)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for c := range w.tabs {
+		select {
+		case c <- b:
+			return
+		default:
+		}
+	}
 }
 
 // request is a command from the window.
@@ -104,7 +133,7 @@ func (w *window) socket(rw http.ResponseWriter, q *http.Request) {
 	first, stop := context.WithTimeout(ctx, 10*time.Second)
 	defer stop()
 	r, err := read(first)
-	if err != nil || subtle.ConstantTimeCompare([]byte(r.Token), []byte(w.Token)) != 1 {
+	if err != nil || !w.check(r.Token) {
 		ws.Close(4001, "wrong token")
 		return
 	}
@@ -133,16 +162,28 @@ func (w *window) socket(rw http.ResponseWriter, q *http.Request) {
 		if err != nil {
 			return
 		}
-		answer, err := w.handle(r)
-		if err != nil {
-			answer = map[string]any{"type": "toast", "text": err.Error(), "bad": true}
-		}
-		if answer != nil {
-			b, _ := json.Marshal(answer)
-			select {
-			case out <- b:
-			default:
+		do := func() {
+			answer, err := w.handle(r)
+			if err != nil {
+				answer = map[string]any{"type": "toast", "text": err.Error(), "bad": true, "for": r.Type}
 			}
+			if answer == nil {
+				return
+			}
+			b, _ := json.Marshal(answer)
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			if w.tabs[out] { // A slow answer can come after the window closed.
+				select {
+				case out <- b:
+				default:
+				}
+			}
+		}
+		if r.Type == "suggest" || r.Type == "catchUp" {
+			go do() // Sarvam needs some seconds. Other commands must not wait.
+		} else {
+			do()
 		}
 	}
 }
@@ -208,7 +249,8 @@ func (w *window) state() []byte {
 		kinds = append(kinds, map[string]string{"kind": a.Kind(), "name": a.Name()})
 	}
 	s := map[string]any{"type": "state", "room": h.room, "me": h.me, "people": h.people, "agents": h.theirs, "threads": h.threads, "tr": h.tr,
-		"online": h.online, "problem": h.problem, "ended": h.ended, "host": h.Host != nil, "sarvam": h.Sarvam != nil, "myAgents": kinds, "undo": h.undo, "code": code,
+		"online": h.online, "problem": h.problem, "ended": h.ended, "host": h.Host != nil, "sarvam": h.Sarvam != nil, "myAgents": kinds, "undo": h.undo, "code": code, "asking": h.asking, "news": len(h.news), "summary": h.summary,
+		"speak": h.Speak, "model": h.Model, "models": h.models,
 		"app":       map[string]any{"url": h.appURL, "ready": h.app.ready(), "script": h.Project.Script, "project": h.HasProject, "dir": h.Project.Dir},
 		"languages": p.Languages, "rooms": rooms}
 	if h.Host != nil {
@@ -240,11 +282,14 @@ func (w *window) handle(r request) (any, error) {
 		h.Stop(r.ID)
 	case "undo":
 		return nil, h.Undo(r.ID)
-	case "lang":
-		if p.Languages[r.Value] == "" {
-			return nil, errBad
-		}
-		return nil, h.setLang(r.Value)
+	case "lang", "name", "speak", "model":
+		return nil, h.settings(r.Type, r.Value)
+	case "ask":
+		return nil, h.Ask(r.ID)
+	case "catchUp":
+		return nil, h.catchUp()
+	case "forgetNews":
+		h.forgetNews()
 	case "password", "joinRole":
 		if h.Host == nil {
 			return nil, errBad
@@ -261,7 +306,7 @@ func (w *window) handle(r request) (any, error) {
 			h.Host.Room.SetDefaultRole(r.Value)
 		}
 		w.changed()
-	case "sync", "decide", "decideAll", "resume", "look", "backups", "restore":
+	case "sync", "decide", "decideAll", "resume", "look", "suggest", "backups", "restore":
 		return h.code(r)
 	case "open":
 		return nil, h.openRoom(r.Value)

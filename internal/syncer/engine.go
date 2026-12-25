@@ -823,6 +823,20 @@ func (e *Engine) Look(rel string) (Versions, error) {
 	return v, nil
 }
 
+// Suggest asks f for each conflict of a file, and returns the full text. It changes nothing.
+func (e *Engine) Suggest(rel string, f func(before, mine, theirs, after string) (string, error)) (string, error) {
+	v, err := e.Look(rel)
+	if err != nil {
+		return "", err
+	}
+	if v.State == Approve || v.Mine == nil || v.Theirs == nil {
+		return "", errors.New("there is nothing to merge in this file")
+	}
+	return Fill(v.Draft, v.Hunks, func(before string, h Hunk, after string) (string, error) {
+		return f(before, strings.Join(h.Mine, "\n"), strings.Join(h.Theirs, "\n"), after)
+	})
+}
+
 func (e *Engine) Status() Status {
 	e.mu.Lock()
 	defer e.mu.Unlock()

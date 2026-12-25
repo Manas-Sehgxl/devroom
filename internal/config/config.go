@@ -77,6 +77,7 @@ type Settings struct {
 	Role  string `json:"role,omitempty"`  // what a new person can do
 	Relay string `json:"relay,omitempty"` // relay address
 	Model string `json:"model,omitempty"` // model of the Sarvam agent
+	Speak bool   `json:"speak,omitempty"` // read finished tasks aloud
 }
 
 func path() string { return filepath.Join(Dir(), "config.json") }

@@ -37,6 +37,7 @@ type Options struct {
 	Me         p.Person
 	Sarvam     *sarvam.Client
 	Model      string
+	Speak      bool
 	Invite     string     // shown to the host
 	Host       *link.Host // nil for a teammate
 }
@@ -67,6 +68,12 @@ type Helper struct {
 	running  map[string]context.CancelFunc
 	undo     map[string]bool
 	appURL   string
+	asking   map[string]bool // questions that Sarvam reads now
+	news     []string        // what others did while this person was away
+	summary  string          // the news in a few sentences, from Sarvam
+	lastSeen string
+	met      bool // the first state of the room arrived
+	models   []string
 	noSync   bool // this person switched the code sync off
 	saveWait *time.Timer
 	ctx      context.Context
@@ -74,7 +81,7 @@ type Helper struct {
 
 func New(o Options) *Helper {
 	h := &Helper{Options: o, me: o.Me, tr: map[string]string{}, trBusy: map[string]bool{}, mine: map[string]p.Agent{},
-		running: map[string]context.CancelFunc{}, undo: map[string]bool{}, store: config.ProjectDir(o.Project.Dir)}
+		running: map[string]context.CancelFunc{}, undo: map[string]bool{}, asking: map[string]bool{}, store: config.ProjectDir(o.Project.Dir)}
 	if o.HasProject {
 		h.agents = agents.Find(o.Sarvam, o.Model)
 	}
@@ -242,6 +249,9 @@ func (h *Helper) OnEvent(e p.Message) {
 		return
 	case p.Welcome:
 		h.me, h.room, h.people, h.theirs, h.threads = *e.Person, e.Room, e.People, e.Agents, e.Threads
+		if !h.met {
+			h.met, h.news = true, h.missed()
+		}
 		defer h.tellAgents()
 		defer h.syncNow()
 	case p.People:
@@ -259,10 +269,14 @@ func (h *Helper) OnEvent(e p.Message) {
 		if i < 0 {
 			h.threads = append(h.threads, *e.Thread)
 		} else {
+			if was, now := h.threads[i].Task, e.Thread.Task; was != nil && now != nil && was.State == p.Working && now.State == p.Done && (now.Owner == h.me.ID || e.Thread.Notes[0].By == h.me.ID) {
+				go h.speak(*e.Thread)
+			}
 			h.threads[i] = *e.Thread
 		}
 	}
 	h.translate()
+	h.markSeen()
 	h.mu.Unlock()
 	h.win.changed()
 }
@@ -555,6 +569,16 @@ func (h *Helper) Start(ctx context.Context) {
 		go h.sync.Watch(ctx.Done())
 	}
 	go h.announce(ctx)
+	if h.Sarvam != nil {
+		go func() {
+			if all, err := h.Sarvam.Models(ctx); err == nil {
+				h.mu.Lock()
+				h.models = all
+				h.mu.Unlock()
+				h.win.changed()
+			}
+		}()
+	}
 }
 
 // Wait returns when the helper must stop.

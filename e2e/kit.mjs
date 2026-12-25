@@ -12,7 +12,7 @@ export const shots = process.env.SHOTS;
 export async function world() {
   const dir = await mkdtemp(join(tmpdir(), "devroom-e2e-"));
   const procs = [];
-  const browser = await chromium.launch({ channel: "chrome", args: ["--autoplay-policy=no-user-gesture-required"] });
+  const browser = await chromium.launch({ channel: "chrome", args: ["--autoplay-policy=no-user-gesture-required", ...(process.env.VOICE ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${process.env.VOICE}%noloop`] : [])] });
   const w = {
     dir, browser, problems: [],
     // project makes a copy of an example.
@@ -60,7 +60,7 @@ export async function world() {
         shot: (n) => shots && page.screenshot({ path: join(shots, n + ".png") }),
         // hover moves the real mouse to an element in the app.
         async hover(sel, dx = 0.5, dy = 0.5) {
-          const b = await app.locator(sel).boundingBox();
+          const b = await app.locator(sel).first().boundingBox();
           await page.mouse.move(b.x + b.width * dx, b.y + b.height * dy, { steps: 4 });
         },
         async comment(sel, text) {

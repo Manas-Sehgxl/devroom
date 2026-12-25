@@ -33,6 +33,12 @@ export type State = {
   myAgents: { kind: string; name: string }[];
   undo: Record<string, boolean>;
   code: Code | null;
+  asking: Record<string, boolean>;
+  news: number;
+  summary: string;
+  speak: boolean;
+  model: string;
+  models: string[] | null;
   app: { url: string; ready: boolean; script: string; project: boolean; dir: string };
   languages: Record<string, string>;
   rooms: RoomEntry[];

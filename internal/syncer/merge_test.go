@@ -28,6 +28,19 @@ func TestMerge(t *testing.T) {
 	}
 }
 
+func TestFill(t *testing.T) {
+	text, bad := Merge("a\nb\nc\nd\ne\nf\n", "a\nB1\nc\nd\nE1\nf\n", "a\nB2\nc\nd\nE2\nf\n")
+	if len(bad) != 2 {
+		t.Fatal(bad)
+	}
+	got, err := Fill(text, bad, func(before string, h Hunk, after string) (string, error) {
+		return h.Mine[0] + "+" + h.Theirs[0], nil
+	})
+	if want := "a\nB1+B2\nc\nd\nE1+E2\nf\n"; got != want || err != nil {
+		t.Fatalf("%q %v", got, err)
+	}
+}
+
 // Git is the judge. These texts are hard on purpose: most lines occur many times.
 func TestMergeAgreesWithGit(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {

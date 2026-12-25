@@ -3,9 +3,9 @@ import type { Person, Saved, State, Target, Versions } from "./types";
 
 export type Live = { person: Person; target?: Target; text?: string; at: number };
 type Toast = { id: number; text: string; bad: boolean };
-type Store = { state: State | null; link: "connecting" | "on" | "off" | "denied"; cursors: Record<string, Live>; toasts: Toast[]; look: Versions | null; saved: Saved[] | null };
+type Store = { state: State | null; link: "connecting" | "on" | "off" | "denied"; cursors: Record<string, Live>; toasts: Toast[]; look: Versions | null; saved: Saved[] | null; hint: { path: string; text: string } | null; busy: string };
 
-let store: Store = { state: null, link: "connecting", cursors: {}, toasts: [], look: null, saved: null };
+let store: Store = { state: null, link: "connecting", cursors: {}, toasts: [], look: null, saved: null, hint: null, busy: "" };
 const listeners = new Set<() => void>();
 export const get = () => store;
 const set = (s: Partial<Store>) => {
@@ -42,11 +42,15 @@ export function connect() {
       wait = 500;
       const here = new Set((m.people ?? []).map((p: Person) => p.id));
       const cursors = Object.fromEntries(Object.entries(store.cursors).filter(([id]) => here.has(id)));
-      set({ state: m, link: "on", cursors });
+      set({ state: m, link: "on", cursors, busy: store.busy === "catchUp" && m.summary ? "" : store.busy });
     } else if (m.type === "cursor") {
       set({ cursors: { ...store.cursors, [m.person.id]: { person: m.person, target: m.target ?? undefined, text: m.text || undefined, at: Date.now() } } });
-    } else if (m.type === "toast") toast(m.text, m.bad);
-    else if (m.type === "versions") set({ look: m.versions });
+    } else if (m.type === "toast") {
+      if (m.for === store.busy) set({ busy: "" });
+      toast(m.text, m.bad);
+    } else if (m.type === "suggestion") set({ hint: { path: m.path, text: m.text }, busy: "" });
+    else if (m.type === "audio") void new Audio("data:audio/mpeg;base64," + m.data).play().catch(() => {});
+    else if (m.type === "versions") set({ look: m.versions, hint: null });
     else if (m.type === "backups") set({ saved: m.items });
     else if (m.type === "reload") listenersReload.forEach((f) => f());
   };
@@ -63,5 +67,14 @@ const raw = (m: object) => {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
 };
 export const ask = (type: string, id = "", value = "", text = "") => raw({ type, id, value, text });
+// slow is a command that Sarvam answers after some seconds.
+export const slow = (type: string, id = "") => (set({ busy: type }), ask(type, id));
+export const ready = () => set({ busy: "" });
+export async function dictate(audio: Blob, near: string) {
+  const r = await fetch("/voice?near=" + encodeURIComponent(near), { method: "POST", body: audio, headers: { Authorization: "Bearer " + token } });
+  const m = await r.json();
+  if (!r.ok) throw new Error(m.error);
+  return m.text as string;
+}
 export const closeLook = () => set({ look: null });
 export const act = (m: { type: string; id?: string; text?: string; role?: string; off?: boolean; target?: Target }) => raw({ type: "do", do: m });

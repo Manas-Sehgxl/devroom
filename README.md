@@ -14,15 +14,17 @@ A shared room on top of the web app that your team builds. Everyone sees the sam
 - **Live cursors** for each person, attached to page elements. Press `/` to say something next to your cursor.
 - **Comments on elements.** Press `C`, click an element, and type. A comment stays with its element when the page changes.
 - **Clear tasks from casual comments.** "yeh button dikhta hi nahi hai" becomes *Make the "Send invoice" button larger and brighter.* Sarvam Prism finds which comments are tasks, and Sarvam 105B writes them.
-- **Agents that change the code.** The built-in agent runs on Sarvam 105B. Devroom also starts Claude Code, if you have it. You approve each task, and you can undo it.
+- **Agents that change the code.** The built-in agent runs on Sarvam 105B, or on another Token Factory model that you choose. Devroom also starts Claude Code, if you have it. Each person can give a task to their own agents. You approve each task, and you can undo it.
+- **Answers about the project.** "Ye purple wale bars kya dikhate hain?" is a question, not a task. Sarvam reads the code and answers in the thread.
+- **Code sync.** People who can edit get each other's changes in less than a second. Changes in different lines merge automatically. If two people change the same lines, Devroom asks. Sarvam can suggest a merge, and you read it before you use it. Devroom saves each file before it replaces it, and `devroom restore` puts it back.
+- **A summary when you return.** "What did I miss?" tells you in your language.
+- **Your voice, if you want.** Click the microphone and talk. Sarvam Dictate writes the comment, and you can change it before you send it. Bulbul can read finished tasks aloud.
 - **Your own language.** Comments, tasks and results appear in the language that you choose.
-- **Code sync.** People who can edit get each other's changes in less than a second. Changes in different lines merge automatically. If two people change the same lines, Devroom asks. It saves each file before it replaces it, and `devroom restore` puts it back.
 - **Private rooms.** Helpers use end-to-end encryption. The host sets roles and a password.
 
 ## Not complete
 
 - Codex and Cursor. The Codex adapter exists, but nobody has tested it.
-- Voice input.
 - A test through a public tunnel, and a test on macOS and Windows.
 
 ## Start

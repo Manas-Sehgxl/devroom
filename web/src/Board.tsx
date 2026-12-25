@@ -1,7 +1,7 @@
 import { ChevronDown, CornerDownLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Files } from "./Files";
-import { act, ask } from "./store";
+import { act, ask, slow, useStore } from "./store";
 import type { Note, State, Thread } from "./types";
 import { Avatar, colorOf, useAway } from "./ui";
 
@@ -14,6 +14,38 @@ const ago = (at: number) => {
   if (m < 1440) return `${Math.round(m / 60)} h`;
   return `${Math.round(m / 1440)} d`;
 };
+
+// News tells a person what happened while they were away.
+function News({ s }: { s: State }) {
+  const { busy } = useStore();
+  if (!s.sarvam || (!s.news && !s.summary)) return null;
+  return (
+    <section>
+      <div className="card news">
+        {s.summary ? (
+          <>
+            <p className="by">While you were away</p>
+            <p className="words">{s.summary}</p>
+          </>
+        ) : (
+          <p className="words">
+            {s.news === 1 ? "1 thing" : `${s.news} things`} happened in this room while you were away.
+          </p>
+        )}
+        <div className="acts">
+          {!s.summary && (
+            <button className="btn main" disabled={busy === "catchUp"} onClick={() => slow("catchUp")}>
+              {busy === "catchUp" ? "Sarvam is reading…" : "What did I miss?"}
+            </button>
+          )}
+          <button className="btn quiet" onClick={() => ask("forgetNews")}>
+            {s.summary ? "OK" : "Skip"}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function Board({ s, open, setOpen, missing }: Props) {
   const all = [...(s.threads ?? [])].filter((t) => t.task).sort((a, b) => b.at - a.at);
@@ -28,6 +60,7 @@ export function Board({ s, open, setOpen, missing }: Props) {
   if (!all.length)
     return (
       <aside className="board">
+        <News s={s} />
         <Files s={s} />
         <div className="none">
           <h2>No tasks yet</h2>
@@ -43,6 +76,7 @@ export function Board({ s, open, setOpen, missing }: Props) {
     );
   return (
     <aside className="board" aria-label="Tasks">
+      <News s={s} />
       <Files s={s} />
       <Group title="Working now" color="#ff9152" items={working} card={card} />
       <Group title={s.me.role === "host" || s.me.role === "edit" ? "Needs your OK" : "Waiting"} color="#a996ff" items={[...reading, ...asks]} card={card} />
@@ -167,8 +201,14 @@ function Card({ s, t, open, setOpen, lost }: { s: State; t: Thread; open: boolea
           {t.notes.length - 1} {t.notes.length === 2 ? "reply" : "replies"}
         </button>
       )}
+      {s.asking[t.id] && <p className="reads">Sarvam is reading the code</p>}
       {!editing && (
         <div className="acts">
+          {k.kind === "question" && k.state === "waiting" && mayWrite && s.sarvam && s.app.project && !t.resolved && !s.asking[t.id] && (
+            <button className="btn sky" onClick={() => ask("ask", t.id)}>
+              Ask Sarvam
+            </button>
+          )}
           {isTask && (k.state === "waiting" || k.state === "failed") && mayEdit && !t.resolved && <SendTo s={s} t={t} again={k.state === "failed"} />}
           {isTask && k.state === "waiting" && mayEdit && !t.resolved && (
             <button className="btn tint" onClick={() => setEditing(true)}>

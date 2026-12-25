@@ -88,11 +88,19 @@ func (c *Client) post(ctx context.Context, path string, in, out any) error {
 	if err != nil {
 		return err
 	}
+	return c.send(ctx, path, "application/json", body, out)
+}
+
+func (c *Client) send(ctx context.Context, path, kind string, body []byte, out any) error {
 	q, err := http.NewRequestWithContext(ctx, "POST", c.Base+path, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
-	q.Header.Set("Content-Type", "application/json")
+	q.Header.Set("Content-Type", kind)
+	return c.do(q, out)
+}
+
+func (c *Client) do(q *http.Request, out any) error {
 	q.Header.Set("api-subscription-key", c.Key)
 	res, err := http.DefaultClient.Do(q)
 	if err != nil {
@@ -102,5 +110,5 @@ func (c *Client) post(ctx context.Context, path string, in, out any) error {
 	if res.StatusCode != http.StatusOK {
 		return statusError(res.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(out)
+	return json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(out)
 }

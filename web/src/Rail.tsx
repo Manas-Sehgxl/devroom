@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { RoomEntry, State } from "./types";
 import { ask, toast } from "./store";
-import { Avatar } from "./ui";
+import { Avatar, useAway } from "./ui";
 
 const colors = ["#ff9152", "#2fc6b0", "#6cb2ff", "#ffd75e", "#a996ff", "#ff8fb1", "#9bd66b"];
 const hash = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -84,19 +84,71 @@ export function Rail({ s }: { s: State }) {
           New room
         </button>
       )}
-      <div className="self">
-        <Avatar name={s.me.name} color={s.me.color} />
-        <div>
-          <b>{s.me.name}</b>
-          <select aria-label="Your language" value={s.me.lang} onChange={(e) => ask("lang", "", e.target.value)}>
-            {Object.entries(s.languages).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <Self s={s} />
     </nav>
+  );
+}
+
+function Self({ s }: { s: State }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(s.me.name);
+  const ref = useAway<HTMLDivElement>(open, () => setOpen(false));
+  return (
+    <div className="self" ref={ref}>
+      <button className="pp" aria-expanded={open} onClick={() => (setOpen(!open), setName(s.me.name))}>
+        <Avatar name={s.me.name} color={s.me.color} />
+        <span>
+          <b>{s.me.name}</b>
+          <small>{s.languages[s.me.lang]}</small>
+        </span>
+      </button>
+      {open && (
+        <div className="pop wide up">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim()) ask("name", "", name.trim()), setOpen(false);
+            }}
+          >
+            <label htmlFor="name">Name</label>
+            <input id="name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+            {name.trim() !== s.me.name && <button className="btn">Save</button>}
+          </form>
+          <label>
+            Your language
+            <select value={s.me.lang} onChange={(e) => ask("lang", "", e.target.value)}>
+              {Object.entries(s.languages).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          {s.sarvam ? (
+            <>
+              {!!s.models?.length && s.app.project && (
+                <label>
+                  Model of the Sarvam agent
+                  <select value={s.model || s.models[0]} onChange={(e) => ask("model", "", e.target.value)}>
+                    {s.models.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                Read finished tasks aloud
+                <input type="checkbox" checked={s.speak} onChange={(e) => ask("speak", "", e.target.checked ? "on" : "off")} />
+              </label>
+              <p>Your key stays on this computer. Comments, tasks and the code that the Sarvam agent reads go to Sarvam.</p>
+            </>
+          ) : (
+            <p>
+              Run <code>devroom key</code> and start Devroom again to use Sarvam.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

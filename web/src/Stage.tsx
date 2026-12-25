@@ -1,6 +1,6 @@
-import { ArrowUp, MousePointerClick, X } from "lucide-react";
+import { ArrowUp, Mic, MousePointerClick, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { act, listenersReload, toast, useStore } from "./store";
+import { act, dictate, listenersReload, toast, useStore } from "./store";
 import type { Cursor, FromProbe, Pin, Scene, State, Target } from "./types";
 import { colorOf } from "./ui";
 
@@ -181,6 +181,7 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
               else setTarget(null), setPicking(false);
             }}
           />
+          {s.sarvam && mode === "comment" && <Voice near={target?.text ?? ""} done={(v) => (setText((t) => (t ? t + " " : "") + v), input.current?.focus())} />}
           <button className="go" aria-label="Send" disabled={!text.trim()}>
             <ArrowUp size={19} />
           </button>
@@ -188,6 +189,48 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
       )}
       <span className="page">{page !== "/" ? page : ""}</span>
     </main>
+  );
+}
+
+// Voice records a comment. Sarvam Dictate writes it. The person can change the text before it is sent.
+function Voice({ near, done }: { near: string; done: (text: string) => void }) {
+  const [state, setState] = useState<"" | "on" | "busy">("");
+  const rec = useRef<MediaRecorder | null>(null);
+  const click = async () => {
+    if (state === "on") return rec.current?.stop();
+    try {
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const r = (rec.current = new MediaRecorder(mic));
+      const parts: Blob[] = [];
+      const limit = setTimeout(() => r.state === "recording" && r.stop(), 28000); // Dictate takes 30 seconds.
+      r.ondataavailable = (e) => parts.push(e.data);
+      r.onstop = async () => {
+        clearTimeout(limit);
+        mic.getTracks().forEach((t) => t.stop());
+        setState("busy");
+        try {
+          done(await dictate(new Blob(parts, { type: r.mimeType }), near));
+        } catch (e) {
+          toast((e as Error).message, true);
+        }
+        setState("");
+      };
+      r.start();
+      setState("on");
+    } catch {
+      toast("The browser did not give access to the microphone.", true);
+    }
+  };
+  useEffect(
+    () => () => {
+      if (rec.current?.state === "recording") rec.current.stop();
+    },
+    [],
+  );
+  return (
+    <button type="button" className={"mic " + state} aria-label={state === "on" ? "Stop the recording" : "Speak"} title="Speak" disabled={state === "busy"} onClick={click}>
+      {state === "on" ? <Square size={16} fill="currentColor" /> : <Mic size={19} />}
+    </button>
   );
 }
 

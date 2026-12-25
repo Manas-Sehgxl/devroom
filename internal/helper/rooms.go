@@ -97,6 +97,9 @@ func (h *Helper) announce(ctx context.Context) {
 	defer os.Remove(path)
 	var last string
 	for ; ctx.Err() == nil; sleep(ctx, 2*time.Second) {
+		h.mu.Lock()
+		h.markSeen()
+		h.mu.Unlock()
 		e := h.entry()
 		if e.Name == "" {
 			continue
@@ -123,7 +126,13 @@ type roomView struct {
 func (h *Helper) rooms() []roomView {
 	out := []roomView{}
 	var dirs []string
-	for _, e := range Running() {
+	open := Running()
+	if me := h.entry(); me.Name != "" { // The file on disk can be some seconds old.
+		open = slices.DeleteFunc(open, func(e Entry) bool { return e.Pid == me.Pid })
+		open = append(open, me)
+		slices.SortFunc(open, func(a, b Entry) int { return strings.Compare(a.Name+a.Dir, b.Name+b.Dir) })
+	}
+	for _, e := range open {
 		here := e.Pid == os.Getpid()
 		dirs = append(dirs, e.Dir)
 		e.At, e.Pid, e.Invite = 0, 0, ""
@@ -162,19 +171,4 @@ func (h *Helper) openRoom(dir string) error {
 	}
 	go c.Wait()
 	return nil
-}
-
-func (h *Helper) setLang(lang string) error {
-	h.mu.Lock()
-	h.me.Lang, h.tr = lang, map[string]string{}
-	me := h.me
-	h.translate()
-	h.mu.Unlock()
-	s, err := config.Load()
-	if err == nil {
-		s.Lang = lang
-		s.Save()
-	}
-	h.win.changed()
-	return h.Room.Do(p.Message{Type: p.Hello, Person: &me})
 }
