@@ -1,0 +1,5 @@
+/devroom
+/dist/
+node_modules/
+.env*
+*.db
