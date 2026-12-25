@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Board } from "./Board";
+import { Look } from "./Look";
 import { Rail } from "./Rail";
 import { Stage } from "./Stage";
 import { Top } from "./Top";
 import { dismiss, useStore } from "./store";
 
 export function App() {
-  const { state, link, toasts } = useStore();
+  const { state, link, toasts, look } = useStore();
   const [open, setOpen] = useState<string | null>(null); // the comment that is open
   const [missing, setMissing] = useState<string[]>([]);
   const title = useRef("");
@@ -41,6 +42,7 @@ export function App() {
       <Top s={state} linked={link === "on"} />
       <Stage s={state} open={open} setOpen={setOpen} setMissing={setMissing} />
       <Board s={state} open={open} setOpen={setOpen} missing={missing} />
+      {look && <Look v={look} />}
       <div className="toasts" role="status">
         {toasts.map((t) => (
           <button key={t.id} className={t.bad ? "toast bad" : "toast"} onClick={() => dismiss(t.id)}>

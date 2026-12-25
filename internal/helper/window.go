@@ -81,6 +81,7 @@ type request struct {
 	Token string     `json:"token"`
 	ID    string     `json:"id"`
 	Value string     `json:"value"`
+	Text  string     `json:"text"`
 	Do    *p.Message `json:"do"`
 }
 
@@ -107,6 +108,7 @@ func (w *window) socket(rw http.ResponseWriter, q *http.Request) {
 		ws.Close(4001, "wrong token")
 		return
 	}
+	ws.SetReadLimit(1 << 20) // Text of a merged file.
 	out := make(chan []byte, 256)
 	w.mu.Lock()
 	w.tabs[out] = true
@@ -131,8 +133,12 @@ func (w *window) socket(rw http.ResponseWriter, q *http.Request) {
 		if err != nil {
 			return
 		}
-		if err := w.handle(r); err != nil {
-			b, _ := json.Marshal(map[string]any{"type": "toast", "text": err.Error(), "bad": true})
+		answer, err := w.handle(r)
+		if err != nil {
+			answer = map[string]any{"type": "toast", "text": err.Error(), "bad": true}
+		}
+		if answer != nil {
+			b, _ := json.Marshal(answer)
 			select {
 			case out <- b:
 			default:
@@ -191,6 +197,10 @@ func (w *window) close() {
 func (w *window) state() []byte {
 	h := w.h
 	rooms := h.rooms()
+	var code any
+	if h.sync != nil {
+		code = h.sync.Status()
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	kinds := []map[string]string{}
@@ -198,7 +208,7 @@ func (w *window) state() []byte {
 		kinds = append(kinds, map[string]string{"kind": a.Kind(), "name": a.Name()})
 	}
 	s := map[string]any{"type": "state", "room": h.room, "me": h.me, "people": h.people, "agents": h.theirs, "threads": h.threads, "tr": h.tr,
-		"online": h.online, "problem": h.problem, "ended": h.ended, "host": h.Host != nil, "sarvam": h.Sarvam != nil, "myAgents": kinds, "undo": h.undo,
+		"online": h.online, "problem": h.problem, "ended": h.ended, "host": h.Host != nil, "sarvam": h.Sarvam != nil, "myAgents": kinds, "undo": h.undo, "code": code,
 		"app":       map[string]any{"url": h.appURL, "ready": h.app.ready(), "script": h.Project.Script, "project": h.HasProject, "dir": h.Project.Dir},
 		"languages": p.Languages, "rooms": rooms}
 	if h.Host != nil {
@@ -211,50 +221,52 @@ func (w *window) state() []byte {
 // fromWindow are the room commands that the window can send as they are.
 var fromWindow = map[string]bool{p.Cursor: true, p.New: true, p.Reply: true, p.Resolve: true, p.Edit: true, p.Dismiss: true, p.Role: true, p.Kick: true}
 
-func (w *window) handle(r request) error {
+func (w *window) handle(r request) (any, error) {
 	h := w.h
 	switch r.Type {
 	case "do":
 		if r.Do == nil || !fromWindow[r.Do.Type] {
-			return errBad
+			return nil, errBad
 		}
 		r.Do.State, r.Do.Agents = "", nil
 		err := h.Room.Do(*r.Do)
 		if r.Do.Type == p.Cursor {
-			return nil // The next position replaces a lost one.
+			return nil, nil // The next position replaces a lost one.
 		}
-		return err
+		return nil, err
 	case "send":
-		return h.Send(r.ID, r.Value)
+		return nil, h.Send(r.ID, r.Value)
 	case "stop":
 		h.Stop(r.ID)
 	case "undo":
-		return h.Undo(r.ID)
+		return nil, h.Undo(r.ID)
 	case "lang":
 		if p.Languages[r.Value] == "" {
-			return errBad
+			return nil, errBad
 		}
-		return h.setLang(r.Value)
+		return nil, h.setLang(r.Value)
 	case "password", "joinRole":
 		if h.Host == nil {
-			return errBad
+			return nil, errBad
 		}
 		if r.Type == "password" {
 			if len(r.Value) > 200 {
-				return errBad
+				return nil, errBad
 			}
 			h.Host.SetPassword(r.Value)
 		} else {
 			if !p.Can(r.Value, p.View) || r.Value == p.Host {
-				return errBad
+				return nil, errBad
 			}
 			h.Host.Room.SetDefaultRole(r.Value)
 		}
 		w.changed()
+	case "sync", "decide", "decideAll", "resume", "look", "backups", "restore":
+		return h.code(r)
 	case "open":
-		return h.openRoom(r.Value)
+		return nil, h.openRoom(r.Value)
 	default:
-		return errBad
+		return nil, errBad
 	}
-	return nil
+	return nil, nil
 }

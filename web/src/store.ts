@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
-import type { Person, State, Target } from "./types";
+import type { Person, Saved, State, Target, Versions } from "./types";
 
 export type Live = { person: Person; target?: Target; text?: string; at: number };
 type Toast = { id: number; text: string; bad: boolean };
-type Store = { state: State | null; link: "connecting" | "on" | "off" | "denied"; cursors: Record<string, Live>; toasts: Toast[] };
+type Store = { state: State | null; link: "connecting" | "on" | "off" | "denied"; cursors: Record<string, Live>; toasts: Toast[]; look: Versions | null; saved: Saved[] | null };
 
-let store: Store = { state: null, link: "connecting", cursors: {}, toasts: [] };
+let store: Store = { state: null, link: "connecting", cursors: {}, toasts: [], look: null, saved: null };
 const listeners = new Set<() => void>();
 export const get = () => store;
 const set = (s: Partial<Store>) => {
@@ -46,6 +46,8 @@ export function connect() {
     } else if (m.type === "cursor") {
       set({ cursors: { ...store.cursors, [m.person.id]: { person: m.person, target: m.target ?? undefined, text: m.text || undefined, at: Date.now() } } });
     } else if (m.type === "toast") toast(m.text, m.bad);
+    else if (m.type === "versions") set({ look: m.versions });
+    else if (m.type === "backups") set({ saved: m.items });
     else if (m.type === "reload") listenersReload.forEach((f) => f());
   };
   ws.onclose = (e) => {
@@ -60,5 +62,6 @@ export const listenersReload = new Set<() => void>();
 const raw = (m: object) => {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
 };
-export const ask = (type: string, id = "", value = "") => raw({ type, id, value });
+export const ask = (type: string, id = "", value = "", text = "") => raw({ type, id, value, text });
+export const closeLook = () => set({ look: null });
 export const act = (m: { type: string; id?: string; text?: string; role?: string; off?: boolean; target?: Target }) => raw({ type: "do", do: m });

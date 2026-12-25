@@ -8,6 +8,7 @@
 package syncer
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,6 +53,7 @@ type doc struct {
 	v      int     // version that base belongs to. 0 means that the room does not have the file.
 	base   *string // the version of the room that my file started from
 	disk   *string // my file at the last scan
+	by     string  // who made this version. Only the host uses this.
 	first  *string // my file when Devroom started
 	state  string
 	theirs *string // the version that waits
@@ -311,7 +313,7 @@ func (e *Engine) share(rel string) {
 	}
 	if e.Host {
 		d.v++
-		d.base = d.disk
+		d.base, d.by = d.disk, e.Me()
 		e.note(rel, e.Me())
 		e.all(rel, d, e.Me(), "")
 		return
@@ -427,6 +429,15 @@ func (e *Engine) sendList(id string) {
 	e.send(id, Message{Type: "list", Epoch: e.epoch, Files: all})
 }
 
+// Connected tells a teammate's engine that the channel to the host works.
+func (e *Engine) Connected() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.Host && e.on {
+		e.send("", Message{Type: "list"})
+	}
+}
+
 // Lost tells a teammate's engine that the connection ended.
 func (e *Engine) Lost() {
 	e.mu.Lock()
@@ -470,7 +481,7 @@ func (e *Engine) asHost(from, name string, m Message) {
 		e.sendList(from)
 	case "get":
 		if d != nil && d.v > 0 {
-			e.send(from, Message{Type: "file", Path: m.Path, V: d.v, Text: d.base})
+			e.send(from, Message{Type: "file", Path: m.Path, V: d.v, Text: d.base, By: cmp.Or(d.by, e.Me())})
 		}
 	case "push":
 		if d == nil {
@@ -504,7 +515,7 @@ func (e *Engine) asHost(from, name string, m Message) {
 			return
 		}
 		if m.V != d.v || !same(d.disk, d.base) {
-			e.send(from, Message{Type: "stale", Path: m.Path, V: d.v, Text: d.base})
+			e.send(from, Message{Type: "stale", Path: m.Path, V: d.v, Text: d.base, By: cmp.Or(d.by, e.Me())})
 			return
 		}
 		if files.Runs(m.Path) {
@@ -523,7 +534,7 @@ func (e *Engine) accept(rel string, d *doc, text *string, from, name string) {
 		return
 	}
 	d.v++
-	d.base = text
+	d.base, d.by = text, name
 	e.note(rel, name)
 	e.send(from, Message{Type: "ack", Path: rel, V: d.v, Text: text})
 	e.all(rel, d, name, from)
@@ -699,7 +710,7 @@ func (e *Engine) Decide(rel, how, text string) error {
 		}
 		if e.refresh(rel, d); tv != d.v || !same(d.disk, d.base) {
 			e.share(rel)
-			e.send(from, Message{Type: "stale", Path: rel, V: d.v, Text: d.base})
+			e.send(from, Message{Type: "stale", Path: rel, V: d.v, Text: d.base, By: cmp.Or(d.by, e.Me())})
 			return errors.New("the file changed. The teammate sends a new version")
 		}
 		e.accept(rel, d, theirs, from, e.peers[from])
@@ -772,6 +783,7 @@ func (e *Engine) Resume(share bool) {
 // Versions returns both sides of a file that needs a decision.
 type Versions struct {
 	Path   string  `json:"path"`
+	State  string  `json:"state"`
 	Mine   *string `json:"mine"`
 	Theirs *string `json:"theirs"`
 	From   string  `json:"from"`
@@ -793,13 +805,20 @@ func (e *Engine) Look(rel string) (Versions, error) {
 	if d == nil || d.state == "" {
 		return Versions{}, errors.New("this file does not need a decision now")
 	}
-	v := Versions{Path: rel, Mine: d.disk, Theirs: d.theirs, From: e.name(d.from)}
+	if d.tv == 0 && d.state == Differs {
+		return Versions{}, errors.New("the version of the room did not arrive yet")
+	}
+	v := Versions{Path: rel, State: d.state, Mine: d.disk, Theirs: d.theirs, From: e.name(d.from)}
 	if d.disk != nil && d.theirs != nil {
 		base := ""
 		if d.base != nil {
 			base = *d.base
 		}
-		v.Draft, v.Hunks = Merge(base, *d.disk, *d.theirs)
+		if d.state == Conflict && d.base != nil {
+			v.Draft, v.Hunks = Merge(base, *d.disk, *d.theirs)
+		} else {
+			v.Draft, v.Hunks = *d.disk, Diff(*d.disk, *d.theirs)
+		}
 	}
 	return v, nil
 }

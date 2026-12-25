@@ -32,6 +32,7 @@ export type State = {
   sarvam: boolean;
   myAgents: { kind: string; name: string }[];
   undo: Record<string, boolean>;
+  code: Code | null;
   app: { url: string; ready: boolean; script: string; project: boolean; dir: string };
   languages: Record<string, string>;
   rooms: RoomEntry[];
@@ -39,6 +40,12 @@ export type State = {
   password?: boolean;
   joinRole?: Role;
 };
+
+export type Hunk = { line: number; mine: string[]; theirs: string[] };
+export type FileItem = { path: string; state: "conflict" | "differs" | "approve" | "held"; from?: string; hunks?: Hunk[]; gone?: "mine" | "theirs" };
+export type Code = { on: boolean; paused?: string; waiting: number; files: number; items: FileItem[]; last: { path: string; by: string; at: number }[] | null; problems?: string[] };
+export type Versions = { path: string; state: FileItem["state"]; mine: string | null; theirs: string | null; from: string; draft: string; hunks: Hunk[] | null };
+export type Saved = { id: string; path: string; why: string; at: number; new: boolean };
 
 // Messages between the window and the layer in the app.
 export type Cursor = { id: string; name: string; color: string; target: Target; text?: string; status?: string; box?: boolean };

@@ -123,6 +123,32 @@ func trim(all []string) []string {
 	return out
 }
 
+// Diff lists the parts that are different between two versions.
+func Diff(mine, theirs string) []Hunk {
+	a, b := strings.SplitAfter(mine, "\n"), strings.SplitAfter(theirs, "\n")
+	m := match(a, b)
+	out := []Hunk{}
+	for x, y := 0, 0; x < len(a) || y < len(b); {
+		if x < len(a) && m[x] == y {
+			x, y = x+1, y+1
+			continue
+		}
+		k := x
+		for k < len(a) && m[k] < 0 {
+			k++
+		}
+		y2 := len(b)
+		if k < len(a) {
+			y2 = m[k]
+		}
+		if h := (Hunk{x + 1, trim(a[x:k]), trim(b[y:y2])}); len(h.Mine)+len(h.Theirs) > 0 {
+			out = append(out, h)
+		}
+		x, y = k, y2
+	}
+	return out
+}
+
 // match finds for each line of a the same line in b, or -1. The result is a
 // longest common subsequence (Myers).
 func match(a, b []string) []int {

@@ -1,0 +1,125 @@
+// The main promises of Devroom, with two real helpers, two copies of a project
+// and two browsers. Run: npm run e2e (in web/). It needs Google Chrome.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { root, until, world } from "./kit.mjs";
+
+let w, a, b, A, B, pa, pb;
+const read = (dir, f) => readFileSync(join(dir, f), "utf8");
+const write = (dir, f, s) => writeFileSync(join(dir, f), s);
+const swap = (dir, f, from, to) => {
+  const s = read(dir, f);
+  assert.ok(s.includes(from), `${from} is not in ${f}`);
+  write(dir, f, s.replace(from, to));
+};
+
+before(async () => {
+  w = await world();
+  pa = await w.project("shop");
+  pb = await w.project("shop-copy");
+  a = await w.helper("asha", ["-dir", pa, "-name", "Asha", "-no-open", "-port", "4300"]);
+  b = await w.helper("karthik", ["join", a.invite, "-dir", pb, "-name", "Karthik", "-no-open", "-port", "4320"]);
+  A = await w.open("Asha", a.url);
+  B = await w.open("Karthik", b.url);
+  await A.app.locator("h1").waitFor();
+  await B.app.locator("h1").waitFor();
+  await until("both are in the room", async () => (await A.page.locator(".who .pp", { hasText: "Karthik" }).count()) && (await B.page.locator(".who .pp", { hasText: "Asha" }).count()));
+});
+after(() => w.end());
+
+test("cursors move in both windows", async () => {
+  await B.hover("h1");
+  await until("the cursor of Karthik", () => A.app.locator(".c .l", { hasText: "Karthik" }).count());
+  const at = () => A.app.locator(".c", { hasText: "Karthik" }).boundingBox();
+  const one = await at();
+  await B.hover(".overdue");
+  await until("the cursor moves", async () => Math.abs((await at()).y - one.y) > 100);
+});
+
+test("a comment stays with its element", async () => {
+  await B.comment(".overdue", "Make this red");
+  await until("the comment arrives", () => A.page.locator(".card", { hasText: "Make this red" }).count());
+  const gap = async () => {
+    const [pin, el] = [await A.app.locator(".p").first().boundingBox(), await A.app.locator(".overdue").boundingBox()];
+    return Math.hypot(pin.x - el.x - el.width, pin.y - el.y);
+  };
+  await until("the pin is at the element", async () => (await gap()) < 40);
+  await A.page.setViewportSize({ width: 1300, height: 820 });
+  await until("the pin follows", async () => (await gap()) < 40);
+  await A.page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test("a person who can comment gets no code and cannot change it", async () => {
+  swap(pa, "index.html", "<h1>Cash flow</h1>", "<h1>Secret plan</h1>");
+  swap(pb, "style.css", "--page: #111b20", "--page: #400000");
+  await until("the host sees the change", async () => (await A.app.locator("h1").innerText()) === "Secret plan");
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.ok(!read(pb, "index.html").includes("Secret plan"));
+  assert.ok(!read(pa, "style.css").includes("#400000"));
+  swap(pa, "index.html", "<h1>Secret plan</h1>", "<h1>Cash flow</h1>");
+  swap(pb, "style.css", "--page: #400000", "--page: #111b20");
+  await new Promise((r) => setTimeout(r, 400));
+});
+
+test("an edit reaches the other copy and the app updates", async () => {
+  await A.page.locator(".who .pp", { hasText: "Karthik" }).click();
+  await A.page.getByRole("menuitemradio", { name: "Can edit" }).click();
+  await until("both share code", async () => (await A.page.getByText("Code in sync").count()) && (await B.page.getByText("Code in sync").count()));
+  swap(pb, "style.css", ".due { background: #3a3114", ".overdue { background: rgb(120, 20, 20) }\n.due { background: #3a3114");
+  await until("the app of the host updates", () => A.app.locator(".overdue").evaluate((e) => getComputedStyle(e).backgroundColor === "rgb(120, 20, 20)"));
+  assert.equal(read(pa, "style.css"), read(pb, "style.css"));
+  swap(pa, "index.html", "<h2>Invoices</h2>", "<h2>Bills</h2>");
+  await until("the app of the guest updates", async () => (await B.app.locator("h2").innerText()) === "Bills");
+});
+
+test("a conflict needs a person, and the old version can come back", async () => {
+  // Stop the host for a moment, so both change the file before they hear from each other.
+  a.p.kill("SIGSTOP");
+  swap(pb, "style.css", "h1 { font-size: 42px", "h1 { font-size: 60px");
+  await new Promise((r) => setTimeout(r, 700));
+  swap(pa, "style.css", "h1 { font-size: 42px", "h1 { font-size: 30px");
+  a.p.kill("SIGCONT");
+  const card = B.page.locator(".card.file");
+  await card.waitFor();
+  assert.ok(read(pa, "style.css").includes("30px") && read(pb, "style.css").includes("60px"));
+  await new Promise((r) => setTimeout(r, 500));
+  await B.shot("conflict");
+  await card.getByRole("button", { name: "Compare" }).click();
+  await B.page.locator("dialog pre").first().waitFor();
+  await new Promise((r) => setTimeout(r, 400));
+  await B.shot("compare");
+  await B.page.getByRole("button", { name: /Take .* version/ }).click();
+  await until("the version of the host", () => read(pb, "style.css").includes("font-size: 30px"));
+  await until("no more questions", async () => !(await card.count()));
+  const out = execFileSync(join(root, "devroom"), ["restore", "-dir", pb], { env: { ...process.env, DEVROOM_HOME: b.home }, encoding: "utf8" });
+  assert.match(out, /1 .*style\.css/);
+  execFileSync(join(root, "devroom"), ["restore", "-dir", pb, "1"], { env: { ...process.env, DEVROOM_HOME: b.home } });
+  await until("the restored version reaches the host", () => read(pa, "style.css").includes("font-size: 60px"));
+});
+
+test("secrets stay on the computer", async () => {
+  write(pa, ".env", "KEY=never");
+  write(pa, "id_rsa", "never");
+  write(pa, "ok.js", "1\n");
+  await until("a normal file arrives", () => existsSync(join(pb, "ok.js")));
+  assert.ok(!existsSync(join(pb, ".env")) && !existsSync(join(pb, "id_rsa")));
+  const r = await A.page.request.get((await A.page.locator("iframe").getAttribute("src")).replace(/\/$/, "") + "/.env");
+  assert.equal(r.status(), 404);
+});
+
+test("the window refuses a wrong token", async () => {
+  const c = await w.browser.newContext();
+  const p = await c.newPage();
+  await p.goto(a.url.split("#")[0]);
+  await p.getByText("Open this window from the terminal").waitFor();
+  await c.close();
+});
+
+test("the host closes the room", async () => {
+  await a.stop();
+  await B.page.getByText("You are not in the room").waitFor();
+  assert.deepEqual(w.problems.filter((x) => !/WebSocket|ERR_CONNECTION/.test(x)), []);
+});

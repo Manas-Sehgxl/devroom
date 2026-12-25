@@ -211,7 +211,7 @@ type Backup struct {
 	Text *string `json:"text"` // nil means that the file did not exist
 	Why  string  `json:"why"`
 	At   int64   `json:"at"`
-	file string
+	ID   string  `json:"-"`
 }
 
 const keepBackups = 1000
@@ -245,7 +245,7 @@ func Backups(project string) ([]Backup, error) {
 	for _, f := range list {
 		var b Backup
 		if config.ReadJSON(f, &b) == nil && b.Path != "" {
-			b.file = f
+			b.ID = strings.TrimSuffix(filepath.Base(f), ".json")
 			all = append(all, b)
 		}
 	}

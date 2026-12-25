@@ -1,5 +1,6 @@
 import { ChevronDown, CornerDownLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Files } from "./Files";
 import { act, ask } from "./store";
 import type { Note, State, Thread } from "./types";
 import { Avatar, colorOf, useAway } from "./ui";
@@ -27,6 +28,7 @@ export function Board({ s, open, setOpen, missing }: Props) {
   if (!all.length)
     return (
       <aside className="board">
+        <Files s={s} />
         <div className="none">
           <h2>No tasks yet</h2>
           <p>
@@ -41,6 +43,7 @@ export function Board({ s, open, setOpen, missing }: Props) {
     );
   return (
     <aside className="board" aria-label="Tasks">
+      <Files s={s} />
       <Group title="Working now" color="#ff9152" items={working} card={card} />
       <Group title={s.me.role === "host" || s.me.role === "edit" ? "Needs your OK" : "Waiting"} color="#a996ff" items={[...reading, ...asks]} card={card} />
       <Group title="Comments" color="#6cb2ff" items={talk} card={card} />

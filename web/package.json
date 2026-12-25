@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "node --test ../e2e/"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.0",

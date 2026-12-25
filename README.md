@@ -16,11 +16,11 @@ A shared room on top of the web app that your team builds. Everyone sees the sam
 - **Clear tasks from casual comments.** "yeh button dikhta hi nahi hai" becomes *Make the "Send invoice" button larger and brighter.* Sarvam Prism finds which comments are tasks, and Sarvam 105B writes them.
 - **Agents that change the code.** The built-in agent runs on Sarvam 105B. Devroom also starts Claude Code, if you have it. You approve each task, and you can undo it.
 - **Your own language.** Comments, tasks and results appear in the language that you choose.
+- **Code sync.** People who can edit get each other's changes in less than a second. Changes in different lines merge automatically. If two people change the same lines, Devroom asks. It saves each file before it replaces it, and `devroom restore` puts it back.
 - **Private rooms.** Helpers use end-to-end encryption. The host sets roles and a password.
 
 ## Not complete
 
-- Code sync between computers. Today an agent changes only the project of the person who started it.
 - Codex and Cursor. The Codex adapter exists, but nobody has tested it.
 - Voice input.
 - A test through a public tunnel, and a test on macOS and Windows.
@@ -51,6 +51,9 @@ devroom join '<invite link>'
 - The host checks each command against the role of the person.
 - A comment never starts an agent. Only the owner of an agent can give it a task.
 - The Sarvam agent can open only source files in the project. It cannot open secrets or start programs. Claude Code runs with file tools only.
+- Code goes only to people who can edit. `.env` files, keys, dotfiles, ignored files, packages, build output, lockfiles, logs and binary files never leave the computer.
+- A change to a file that can run programs, such as `package.json` or `vite.config.js`, always needs your approval.
+- Devroom never runs a Git command that changes your repository.
 - Your Sarvam key stays on your computer. Comments, tasks and the code that the Sarvam agent reads go to Sarvam.
 - No one has done an independent security review.
 
@@ -60,4 +63,5 @@ devroom join '<invite link>'
 cd web && npm ci && npm run build && cd ..
 go build ./cmd/devroom
 go test -race ./...
+cd web && npm run e2e    # two helpers and two browsers, needs Google Chrome
 ```

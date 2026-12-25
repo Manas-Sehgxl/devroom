@@ -39,6 +39,7 @@ const usage = `Devroom: a shared room on top of the web app that your team build
   devroom                  open a room for the project in this folder
   devroom join <invite>    join a room
   devroom status           show the rooms that are open on this computer
+  devroom restore          put back a file from before a change
   devroom stop             close the rooms that are open on this computer
   devroom config           show or change your settings
   devroom key              add or replace your Sarvam API key
@@ -62,6 +63,8 @@ func Main(args []string) int {
 		err = join(ctx, args)
 	case "status":
 		status()
+	case "restore":
+		err = restore(args)
 	case "stop":
 		err = stopAll()
 	case "config":
@@ -246,6 +249,7 @@ func open(ctx context.Context, args []string) error {
 	o.Host.SetPassword(c.password)
 	o.Invite = shown.String()
 	h := helper.New(o)
+	h.SendCode, o.Host.OnCode = o.Host.SendCode, h.OnCode
 	if err := h.Listen(ctx, c.port); err != nil {
 		return err
 	}
@@ -256,7 +260,9 @@ func open(ctx context.Context, args []string) error {
 	if err := h.UseHostRoom(r); err != nil {
 		return err
 	}
-	go o.Host.Run(ctx, h.Online)
+	out, hangUp := context.WithCancel(context.Background()) // Ends after the goodbye.
+	defer hangUp()
+	go o.Host.Run(out, h.Online)
 	fmt.Printf("\n  %s is open in Devroom.\n\n  Window   %s\n  Invite   devroom join '%s'\n\n", o.Project.Name, h.URL(), o.Invite)
 	if *public == "" && *remote == "" {
 		fmt.Print("  The invite works only on this computer. For other computers, use -public or -relay.\n")
@@ -303,8 +309,8 @@ func join(ctx context.Context, args []string) error {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	g := &link.Guest{Invite: inv, Key: key, Me: o.Me, Password: c.password, OnEvent: h.OnEvent, OnCode: func([]byte) {}, Online: h.Online}
-	h.Room = g
+	g := &link.Guest{Invite: inv, Key: key, Me: o.Me, Password: c.password, OnEvent: h.OnEvent, OnCode: func(b []byte) { h.OnCode("", b) }, Online: h.Online}
+	h.Room, h.SendCode = g, func(_ string, b []byte) error { return g.SendCode(b) }
 	h.Start(ctx)
 	fmt.Printf("\n  Window   %s\n\n  Press Ctrl+C to leave the room.\n\n", h.URL())
 	browse(h.URL(), c.noOpen)

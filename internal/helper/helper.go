@@ -22,6 +22,7 @@ import (
 	p "github.com/Manas-Sehgxl/devroom/internal/protocol"
 	"github.com/Manas-Sehgxl/devroom/internal/room"
 	"github.com/Manas-Sehgxl/devroom/internal/sarvam"
+	"github.com/Manas-Sehgxl/devroom/internal/syncer"
 )
 
 // Room is the connection to the room. A host and a teammate have different ones.
@@ -46,7 +47,10 @@ type Helper struct {
 	agents []agents.Agent
 	win    *window
 	app    *app
-	store  string // folder for comments and undo data
+	store  string         // folder for comments and undo data
+	sync   *syncer.Engine // nil without a project
+
+	SendCode func(person string, b []byte) error
 
 	mu       sync.Mutex
 	me       p.Person
@@ -63,6 +67,7 @@ type Helper struct {
 	running  map[string]context.CancelFunc
 	undo     map[string]bool
 	appURL   string
+	noSync   bool // this person switched the code sync off
 	saveWait *time.Timer
 	ctx      context.Context
 }
@@ -75,6 +80,17 @@ func New(o Options) *Helper {
 	}
 	for _, a := range h.agents {
 		h.mine[a.Kind()] = p.Agent{Kind: a.Kind(), Name: a.Name(), State: "idle"}
+	}
+	if o.HasProject {
+		e, err := syncer.New(syncer.Options{Dir: o.Project.Dir, Host: o.Host != nil, Send: h.sendCode, Changed: h.codeChanged, Me: func() string {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			return h.me.Name
+		}})
+		if err != nil {
+			h.problem = "cannot read the project: " + err.Error()
+		}
+		h.sync = e
 	}
 	h.win = newWindow(h)
 	h.app = newApp(h)
@@ -227,6 +243,7 @@ func (h *Helper) OnEvent(e p.Message) {
 	case p.Welcome:
 		h.me, h.room, h.people, h.theirs, h.threads = *e.Person, e.Room, e.People, e.Agents, e.Threads
 		defer h.tellAgents()
+		defer h.syncNow()
 	case p.People:
 		h.people = e.People
 		for _, x := range e.People {
@@ -234,6 +251,7 @@ func (h *Helper) OnEvent(e p.Message) {
 				h.me = x
 			}
 		}
+		defer h.syncNow()
 	case p.Agents:
 		h.theirs = e.Agents
 	case p.Changed:
@@ -257,6 +275,13 @@ func (h *Helper) Online(on bool, err error) {
 		h.problem = err.Error()
 	}
 	h.mu.Unlock()
+	if h.sync != nil {
+		if on {
+			h.sync.Connected()
+		} else {
+			h.sync.Lost()
+		}
+	}
 	h.win.changed()
 }
 
@@ -371,7 +396,7 @@ func (h *Helper) work(ctx context.Context, a agents.Agent, t p.Thread) {
 			return
 		}
 	}
-	before := h.snapshot()
+	before, began := h.snapshot(), time.Now()
 	set := func(state, file string) {
 		h.mu.Lock()
 		h.mine[a.Kind()] = p.Agent{Kind: a.Kind(), Name: a.Name(), State: state, File: file, Thread: t.ID}
@@ -394,7 +419,10 @@ func (h *Helper) work(ctx context.Context, a agents.Agent, t p.Thread) {
 			}
 		}
 	}})
-	changed := h.keepUndo(t.ID, before)
+	if h.sync != nil {
+		h.sync.Scan() // Share the changes now, before the task is done.
+	}
+	changed := h.keepUndo(t.ID, before, began)
 	m := p.Message{Type: p.Update, ID: t.ID, State: p.Done, Text: p.Tidy(summary, p.MaxText), File: first(changed)}
 	if err != nil {
 		m.State, m.Text = p.Failed, p.Tidy(err.Error(), p.MaxText)
@@ -450,7 +478,7 @@ func (h *Helper) undoPath(id string) string {
 	return filepath.Join(h.store, "undo", filepath.Base(id)+".json")
 }
 
-func (h *Helper) keepUndo(id string, before map[string]string) (paths []string) {
+func (h *Helper) keepUndo(id string, before map[string]string, began time.Time) (paths []string) {
 	after := h.snapshot()
 	var all []change
 	for rel, s := range after {
@@ -464,6 +492,9 @@ func (h *Helper) keepUndo(id string, before map[string]string) (paths []string) 
 		if _, ok := after[rel]; !ok {
 			all = append(all, change{rel, &s, nil})
 		}
+	}
+	if h.sync != nil { // A teammate can change files while my agent works.
+		all = slices.DeleteFunc(all, func(c change) bool { return h.sync.WroteSince(c.Path, began) })
 	}
 	slices.SortFunc(all, func(a, b change) int { return strings.Compare(a.Path, b.Path) })
 	for _, c := range all {
@@ -520,6 +551,9 @@ func (h *Helper) Undo(id string) error {
 func (h *Helper) Start(ctx context.Context) {
 	h.ctx = ctx
 	go h.app.find(ctx)
+	if h.sync != nil {
+		go h.sync.Watch(ctx.Done())
+	}
 	go h.announce(ctx)
 }
 

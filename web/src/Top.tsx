@@ -2,6 +2,7 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import type { Person, Role, State } from "./types";
 import { act, ask, toast, useStore } from "./store";
+import { CodeStatus } from "./CodeStatus";
 import { Avatar, colorOf, useAway } from "./ui";
 
 const can: Record<Role, string> = { view: "Can view", comment: "Can comment", edit: "Can edit", host: "Host" };
@@ -105,6 +106,7 @@ export function Top({ s, linked }: { s: State; linked: boolean }) {
           Connecting again…
         </span>
       )}
+      <CodeStatus s={s} />
       {s.host && (
         <div className="slot inv" ref={inv}>
           <button className="btn main" aria-expanded={invite} onClick={() => setInvite(!invite)}>
