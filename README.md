@@ -27,7 +27,7 @@ A photo of a client's notes becomes comments, each on the element that it is abo
 
 ## Not complete
 
-- We tested Devroom on Linux with Chrome. The code compiles for macOS and Windows, but nobody has used it there.
+- We use Devroom on Linux with Chrome. The Go tests also pass on macOS and Windows, but nobody has used the window there.
 - All tests with two people used one computer. One of them went through a public Cloudflare tunnel.
 - We tested notes from a client with a printed picture, not with real handwriting.
 - Cursor can connect through MCP, but nobody has tested it. Codex works when Devroom starts it.
