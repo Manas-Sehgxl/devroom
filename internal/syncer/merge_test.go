@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -83,6 +84,9 @@ func compare(t *testing.T, words, rounds int) (differ int) {
 		return out
 	}
 	clean, asked, gitAsked := 0, 0, 0
+	if runtime.GOOS == "windows" {
+		rounds /= 10 // Windows needs long to start Git thousands of times.
+	}
 	for range rounds {
 		var o []string
 		for range 4 + r.IntN(25) {
