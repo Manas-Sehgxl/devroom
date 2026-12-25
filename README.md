@@ -1,86 +1,63 @@
 # Devroom
 
-An encrypted room for people who build together, where each person uses their own language.
+A shared room on top of the web app that your team builds. Everyone sees the same page, points at things, and says what to change the way they normally talk. [Sarvam](https://www.sarvam.ai) makes a clear task from it, and a coding agent does the work.
 
-A teammate writes in Hindi. You read it in Tamil, or in English. Sarvam does the translation, and the original text is always there.
+![The planned design of the Devroom window](docs/design-target.png)
 
-This is an early version for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon). The goal is a shared room on top of the web app that a team builds, with live cursors, comments and coding agents.
+*This picture is the design. The real window looks almost the same.*
+
+> This is an early version, and it changes each day. It is an entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
 ## What works now
 
-- One program, written in Go. It contains the room, the relay and the commands.
-- An invite link. Its keys are after the `#`, so a browser does not send them to a server.
-- End-to-end encryption between each teammate and the host. The relay forwards the frames but cannot read them.
-- Group chat in the terminal, in 11 languages.
-- Translation with Sarvam 105B. If that fails, Devroom uses Sarvam Translate.
+- **A window with your live app in it.** Devroom finds your dev server, or shows a plain HTML project itself.
+- **Live cursors** for each person, attached to page elements. Press `/` to say something next to your cursor.
+- **Comments on elements.** Press `C`, click an element, and type. A comment stays with its element when the page changes.
+- **Clear tasks from casual comments.** "yeh button dikhta hi nahi hai" becomes *Make the "Send invoice" button larger and brighter.* Sarvam Prism finds which comments are tasks, and Sarvam 105B writes them.
+- **Agents that change the code.** The built-in agent runs on Sarvam 105B. Devroom also starts Claude Code, if you have it. You approve each task, and you can undo it.
+- **Your own language.** Comments, tasks and results appear in the language that you choose.
+- **Private rooms.** Helpers use end-to-end encryption. The host sets roles and a password.
 
 ## Not complete
 
-These parts are planned. They are not in this version:
+- Code sync between computers. Today an agent changes only the project of the person who started it.
+- Codex and Cursor. The Codex adapter exists, but nobody has tested it.
+- Voice input.
+- A test through a public tunnel, and a test on macOS and Windows.
 
-- The room inside the browser: cursors, comments on page elements, and the dock
-- Coding agents: the built-in Sarvam agent, Claude Code, Codex and Cursor
-- Code sync, merge, conflict choices and restore
-- View, comment and edit permissions, and room passwords
-- Reconnection after a network failure
-- Voice input
-
-## Try it
+## Start
 
 You need Go 1.26 or later.
 
 ```sh
 go install github.com/Manas-Sehgxl/devroom/cmd/devroom@latest
+devroom key        # add your Sarvam API key
+cd your-project
+devroom            # opens the window
 ```
 
-Open a room:
+A teammate runs the invite command in their own copy of the project:
 
 ```sh
-devroom -name Asha -lang hindi
+devroom join '<invite link>'
 ```
 
-Devroom shows a `devroom join '...'` command. Run it in a second terminal, and add a name and a language before the link:
-
-```sh
-devroom join -name Karthik -lang tamil '<invite link>'
-```
-
-Type a message and press Enter. `/people` shows who is in the room. `/quit` leaves.
-
-### Translation
-
-Each person uses their own [Sarvam API key](https://indus.sarvam.ai/key-management). Set `SARVAM_API_KEY`, or put this line in `~/.config/devroom/env`:
-
-```
-SARVAM_API_KEY=your-key
-```
-
-The key stays on your computer. When you receive a message in another language, your computer sends its text to Sarvam. Without a key, the room works and messages stay in their original language.
-
-### Other computers
-
-The default link works only on your computer. To invite someone else, make port 4100 available with a tunnel and give Devroom the tunnel address:
-
-```sh
-devroom -public https://your-tunnel.example
-```
-
-This version was tested on one computer. A test through a public tunnel is still to do.
-
-You can also run `devroom relay` on a server and open the room with `devroom -relay https://your-relay.example`.
+`devroom help` shows all commands.
 
 ## Security
 
-- Helpers use the Noise protocol (`XKpsk3`, X25519, AES-256-GCM, SHA-256). A teammate needs the secret in the link. The host must prove that it owns the key in the link.
-- Changed, repeated or missing frames end the connection.
-- The relay can see the room ID, IP addresses, connection times, and the size and number of messages. It cannot see names, languages or text.
-- The host can read all messages in the room. So can each teammate.
-- Anyone with the full link can join. Send it only to people that you trust. The link stops working when the host closes the room.
+- The invite has its keys after the `#`, so a browser does not send them to a server.
+- Helpers use the Noise protocol (`XKpsk3`, X25519, AES-256-GCM, SHA-256). The relay sees the room ID, IP addresses, times and sizes. It cannot see names, comments or code.
+- The host checks each command against the role of the person.
+- A comment never starts an agent. Only the owner of an agent can give it a task.
+- The Sarvam agent can open only source files in the project. It cannot open secrets or start programs. Claude Code runs with file tools only.
+- Your Sarvam key stays on your computer. Comments, tasks and the code that the Sarvam agent reads go to Sarvam.
 - No one has done an independent security review.
 
-## Tests
+## Build
 
 ```sh
+cd web && npm ci && npm run build && cd ..
+go build ./cmd/devroom
 go test -race ./...
-DEVROOM_LIVE=1 go test -run Live -v ./internal/sarvam   # uses your key and some credits
 ```

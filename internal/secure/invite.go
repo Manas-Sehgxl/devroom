@@ -33,6 +33,9 @@ func NewSecret() []byte {
 	return b
 }
 
+// Token is a random text for a private link.
+func Token() string { return hex.EncodeToString(NewSecret()) }
+
 // RoomID is the hash of a token that only the host has. The relay can then
 // check that a connection owns the room, without an account or a database.
 func RoomID(hostToken string) string {

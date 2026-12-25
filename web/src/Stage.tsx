@@ -1,0 +1,208 @@
+import { ArrowUp, MousePointerClick, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { act, listenersReload, toast, useStore } from "./store";
+import type { Cursor, FromProbe, Pin, Scene, State, Target } from "./types";
+import { colorOf } from "./ui";
+
+type Mode = "comment" | "chat";
+
+export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string | null; setOpen: (id: string | null) => void; setMissing: (ids: string[]) => void }) {
+  const { cursors } = useStore();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [page, setPage] = useState("/");
+  const [live, setLive] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [target, setTarget] = useState<Target | null>(null);
+  const [mode, setMode] = useState<Mode>("comment");
+  const [text, setText] = useState("");
+  const [said, setSaid] = useState(""); // cursor chat that stays for a moment
+  const at = useRef<Target | null>(null);
+  const origin = useMemo(() => new URL(s.app.url).origin, [s.app.url]);
+  const mayWrite = s.me.role !== "view";
+
+  const post = useCallback((m: object) => frame.current?.contentWindow?.postMessage({ devroom: 1, ...m }, origin), [origin]);
+
+  const scene = useMemo<Scene>(() => {
+    const threads = (s.threads ?? []).filter((t) => t.target && !t.resolved);
+    const all: Cursor[] = [];
+    for (const c of Object.values(cursors)) if (c.target && c.person.id !== s.me.id) all.push({ id: c.person.id, name: c.person.name, color: c.person.color, target: c.target, text: c.text });
+    for (const a of s.agents ?? []) {
+      const t = a.state !== "idle" && threads.find((x) => x.id === a.thread);
+      if (t && t.target) all.push({ id: a.id, name: a.name, color: colorOf(a.kind), target: t.target, box: true, status: a.state === "editing" ? `Editing ${a.file?.split("/").pop()}` : a.file ? `Reading ${a.file.split("/").pop()}` : "Thinking" });
+    }
+    const pins: Pin[] = threads
+      .filter((t) => t.task?.state !== "done" || t.id === open)
+      .map((t) => ({ id: t.id, color: t.notes[0].color, label: [...t.notes[0].name][0]?.toUpperCase() ?? "?", target: t.target!, active: t.id === open }));
+    return { cursors: all, pins, picking, focus: open ?? undefined };
+  }, [s, cursors, picking, open]);
+
+  const latest = useRef(scene);
+  latest.current = scene;
+  useEffect(() => post({ type: "scene", scene }), [scene, post, live]);
+
+  const point = (t: Target | null, chat?: string) => act({ type: "cursor", target: t ?? undefined, text: chat || undefined });
+  const chat = useRef("");
+  chat.current = mode === "chat" ? text : said;
+
+  const key = useCallback(
+    (k: string) => {
+      if (k === "Escape") {
+        setPicking(false);
+        return;
+      }
+      if (!mayWrite) return;
+      if (k === "/") setMode("chat");
+      else setPicking(true), setMode("comment");
+      window.focus();
+      input.current?.focus();
+    },
+    [mayWrite],
+  );
+
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || e.origin !== origin || !e.data?.devroom) return;
+      const m = e.data as FromProbe;
+      switch (m.type) {
+        case "hello":
+          setLive(true);
+          setPage(String(m.page));
+          post({ type: "scene", scene: latest.current });
+          break;
+        case "page":
+          setPage(String(m.page));
+          break;
+        case "move":
+          at.current = m.target;
+          point(m.target, chat.current);
+          break;
+        case "picked":
+          setPicking(false);
+          setTarget(m.target);
+          setMode("comment");
+          window.focus();
+          setTimeout(() => input.current?.focus(), 0);
+          break;
+        case "pin":
+          setOpen(m.id);
+          break;
+        case "missing":
+          setMissing(m.ids);
+          break;
+        case "key":
+          key(m.key);
+      }
+    };
+    addEventListener("message", on);
+    return () => removeEventListener("message", on);
+  }, [origin, post, setOpen, setMissing, key]);
+
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape") key("Escape");
+      else if (!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && (e.key === "/" || e.key === "c")) e.preventDefault(), key(e.key);
+    };
+    const again = () => post({ type: "reload" });
+    addEventListener("keydown", on);
+    listenersReload.add(again);
+    return () => {
+      removeEventListener("keydown", on);
+      listenersReload.delete(again);
+    };
+  }, [key, post]);
+
+  // Cursor chat goes out while the person types.
+  useEffect(() => {
+    if (mode === "chat") point(at.current, text);
+  }, [text, mode]);
+  useEffect(() => {
+    if (!said) return;
+    const t = setTimeout(() => (setSaid(""), point(at.current)), 5000);
+    return () => clearTimeout(t);
+  }, [said]);
+
+  const send = (e: React.FormEvent) => {
+    e.preventDefault();
+    const v = text.trim();
+    if (!v) return;
+    if (!s.online) return toast("You are not connected to the room now. Your text is still here.", true);
+    if (mode === "chat") setSaid(v), setMode("comment");
+    else act({ type: "new", text: v, target: target ?? undefined }), setTarget(null);
+    setText("");
+  };
+  const leaveChat = () => (setMode("comment"), setText(""), point(at.current));
+
+  return (
+    <main className="stage">
+      {s.app.ready ? (
+        <iframe ref={frame} src={s.app.url} title="The app that your team builds" onLoad={() => post({ type: "scene", scene: latest.current })} allow="clipboard-write" />
+      ) : (
+        <Waiting s={s} />
+      )}
+      {mayWrite && (
+        <form className={"say " + mode} onSubmit={send}>
+          {mode === "chat" ? (
+            <span className="chip">
+              At your cursor
+              <button type="button" aria-label="Stop the cursor chat" onClick={leaveChat}>
+                <X size={15} />
+              </button>
+            </span>
+          ) : target ? (
+            <span className="chip" title={target.source || target.selector}>
+              <span>{target.text || target.tag}</span>
+              <button type="button" aria-label="Remove the element" onClick={() => setTarget(null)}>
+                <X size={15} />
+              </button>
+            </span>
+          ) : (
+            <button type="button" className={picking ? "pick on" : "pick"} aria-pressed={picking} disabled={!live} title="Point at an element (C)" onClick={() => setPicking(!picking)}>
+              <MousePointerClick size={19} />
+              {picking ? "Click an element" : "Point"}
+            </button>
+          )}
+          <input
+            ref={input}
+            aria-label={mode === "chat" ? "Cursor chat" : "Comment"}
+            maxLength={1000}
+            value={text}
+            placeholder={mode === "chat" ? "Say something next to your cursor" : target ? "What should change here?" : "Say what to change, the way you normally talk"}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              if (mode === "chat") leaveChat();
+              else setTarget(null), setPicking(false);
+            }}
+          />
+          <button className="go" aria-label="Send" disabled={!text.trim()}>
+            <ArrowUp size={19} />
+          </button>
+        </form>
+      )}
+      <span className="page">{page !== "/" ? page : ""}</span>
+    </main>
+  );
+}
+
+function Waiting({ s }: { s: State }) {
+  return (
+    <div className="empty">
+      {s.app.project ? (
+        <>
+          <h2>Start your dev server</h2>
+          <p>
+            Run <code>{s.app.script || "your dev command"}</code> in <code>{s.app.dir}</code>. Devroom finds it and shows your app here.
+          </p>
+        </>
+      ) : (
+        <>
+          <h2>This folder does not have the project</h2>
+          <p>To see the app here, get a copy of the project, go to its folder, and join the room again from there. You can still read and write comments now.</p>
+        </>
+      )}
+    </div>
+  );
+}

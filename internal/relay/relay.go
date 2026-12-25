@@ -29,7 +29,7 @@ const (
 type Relay struct {
 	mu    sync.Mutex
 	rooms map[string]*session
-	tap   func([]byte) // tests use this to record all that the relay receives
+	tap   func([]byte)
 }
 
 type session struct {
@@ -52,6 +52,10 @@ func (c *conn) push(b []byte) {
 	}
 }
 
+// Tap records all that the relay receives. Tests use it to prove that the relay
+// cannot read the content. Call it before people connect.
+func (r *Relay) Tap(f func([]byte)) { r.mu.Lock(); r.tap = f; r.mu.Unlock() }
+
 func New() *Relay { return &Relay{rooms: map[string]*session{}} }
 
 func frame(kind byte, id uint64, b []byte) []byte {
@@ -68,6 +72,9 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	isHost := subtle.ConstantTimeCompare([]byte(secure.RoomID(token)), []byte(id)) == 1
 	ctx, stop := context.WithCancel(q.Context())
 	defer stop()
+	r.mu.Lock()
+	tap := r.tap
+	r.mu.Unlock()
 	c := &conn{out: make(chan []byte, 512), stop: stop}
 
 	r.mu.Lock()
@@ -125,8 +132,8 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		if err != nil {
 			return
 		}
-		if r.tap != nil {
-			r.tap(b)
+		if tap != nil {
+			tap(b)
 		}
 		if !isHost {
 			rm.host.push(frame(kindData, peer, b))

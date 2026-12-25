@@ -1,0 +1,144 @@
+// Package files decides which project files Devroom can touch. Code sync and
+// the built-in agent both use these rules.
+package files
+
+import (
+	"bytes"
+	"context"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+const MaxSize = 384 << 10
+
+var (
+	skipDirs = []string{"node_modules", "bower_components", "vendor", "dist", "build", "out", "coverage", "target", "__pycache__", "venv", "tmp", "logs"}
+	locks    = []string{"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "cargo.lock", "poetry.lock", "uv.lock", "composer.lock", "gemfile.lock", "pipfile.lock", "go.sum", "deno.lock"}
+	secretX  = []string{".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".crt", ".cer", ".der", ".kdbx", ".ppk", ".asc", ".gpg", ".tfvars", ".tfstate", ".sqlite", ".sqlite3", ".db", ".log", ".sql"}
+	secretW  = regexp.MustCompile(`(?i)(secret|credential|service[-_.]?account|passw(or)?d|private[-_.]?key|api[-_.]?keys?([-_.]|$)|(^|[-_.])id_(rsa|dsa|ecdsa|ed25519)|firebase[-_.]?adminsdk)`)
+	// Text types that Devroom shares. All other types stay on the computer.
+	textX = []string{".html", ".htm", ".css", ".scss", ".sass", ".less", ".styl", ".pcss", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx",
+		".vue", ".svelte", ".astro", ".mdx", ".md", ".txt", ".json", ".jsonc", ".yaml", ".yml", ".toml", ".xml", ".svg", ".graphql", ".gql", ".py", ".rb", ".go", ".rs",
+		".java", ".kt", ".php", ".ex", ".exs", ".erb", ".hbs", ".ejs", ".pug", ".liquid", ".njk", ".twig", ".templ", ".csv", ".webmanifest"}
+	// A change in one of these can run a program on the next start or reload.
+	runs   = regexp.MustCompile(`(?i)(^|/)(package\.json|deno\.jsonc?|makefile|dockerfile|[^/]*\.config\.[cm]?[jt]s|[^/]*\.config\.json|tsconfig[^/]*\.json|middleware\.[jt]s|instrumentation\.[jt]s|conftest\.py|setup\.py|pyproject\.toml|cargo\.toml|build\.rs|gemfile|composer\.json|(docker-)?compose\.ya?ml)$`)
+	tokens = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk_[A-Za-z0-9_]{24,}|sk-[A-Za-z0-9_-]{24,}|sk_live_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abpr]-[A-Za-z0-9-]{20,}|glpat-[A-Za-z0-9_-]{20,})`)
+)
+
+// Private explains why a path must stay on this computer. Empty means that it can be shared.
+func Private(rel string) string {
+	if !Safe(rel) {
+		return "the path is not inside the project"
+	}
+	parts := strings.Split(rel, "/")
+	for i, s := range parts {
+		low := strings.ToLower(s)
+		if strings.HasPrefix(s, ".") {
+			return "names that start with a dot stay private"
+		}
+		if i < len(parts)-1 && slices.Contains(skipDirs, low) {
+			return "the folder " + s + " is not source code"
+		}
+		if secretW.MatchString(s) {
+			return "the name looks like a secret"
+		}
+	}
+	low := strings.ToLower(parts[len(parts)-1])
+	switch ext := path.Ext(low); {
+	case slices.Contains(locks, low):
+		return "lock files stay private"
+	case slices.Contains(secretX, ext):
+		return "the file type can hold private data"
+	case !slices.Contains(textX, ext) && !Runs(rel):
+		return "the file type is not source code"
+	}
+	return ""
+}
+
+// Safe tells if a path from another computer is a normal path inside the project.
+func Safe(rel string) bool {
+	return rel != "" && len(rel) <= 300 && utf8.ValidString(rel) && fs.ValidPath(rel) && rel != "." &&
+		!strings.ContainsAny(rel, "\\:*?\"<>|") && !strings.ContainsFunc(rel, func(r rune) bool { return r < 32 || r == 127 })
+}
+
+// Runs tells if a change in this file can run a program.
+func Runs(rel string) bool { return runs.MatchString(rel) }
+
+// Secret tells if a file name looks like private data.
+func Secret(name string) bool {
+	return secretW.MatchString(name) || slices.Contains(secretX, strings.ToLower(path.Ext(name)))
+}
+
+// Unshareable explains why this content must stay on this computer.
+func Unshareable(b []byte) string {
+	switch {
+	case len(b) > MaxSize:
+		return "the file is larger than 384 KB"
+	case bytes.IndexByte(b, 0) >= 0 || !utf8.Valid(b):
+		return "the file is not text"
+	case tokens.Match(b):
+		return "the file has text that looks like a key or token"
+	}
+	return ""
+}
+
+// List finds the files in a project that can be shared, by path.
+func List(root string) ([]string, error) {
+	var all []string
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if d != nil && d.IsDir() && p != root {
+				return fs.SkipDir
+			}
+			return err
+		}
+		if p == root {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if Private(rel+"/x.txt") != "" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if d.Type().IsRegular() && Private(rel) == "" { // Links can point out of the project, so they are left out.
+			all = append(all, rel)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	hidden := Ignored(root, all)
+	return slices.DeleteFunc(all, func(s string) bool { return hidden[s] }), nil
+}
+
+// Ignored asks Git which paths .gitignore covers.
+func Ignored(root string, rels []string) map[string]bool {
+	out := map[string]bool{}
+	if len(rels) == 0 {
+		return out
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
+	defer stop()
+	c := exec.CommandContext(ctx, "git", "-C", root, "check-ignore", "--no-index", "-z", "--stdin")
+	c.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	c.Stdin = strings.NewReader(strings.Join(rels, "\x00") + "\x00")
+	b, _ := c.Output() // Status 1 means that no path is ignored.
+	for s := range strings.SplitSeq(string(b), "\x00") {
+		if s != "" {
+			out[s] = true
+		}
+	}
+	return out
+}

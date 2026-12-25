@@ -1,0 +1,64 @@
+import { useSyncExternalStore } from "react";
+import type { Person, State, Target } from "./types";
+
+export type Live = { person: Person; target?: Target; text?: string; at: number };
+type Toast = { id: number; text: string; bad: boolean };
+type Store = { state: State | null; link: "connecting" | "on" | "off" | "denied"; cursors: Record<string, Live>; toasts: Toast[] };
+
+let store: Store = { state: null, link: "connecting", cursors: {}, toasts: [] };
+const listeners = new Set<() => void>();
+export const get = () => store;
+const set = (s: Partial<Store>) => {
+  store = { ...store, ...s };
+  listeners.forEach((f) => f());
+};
+export const useStore = () => useSyncExternalStore((f) => (listeners.add(f), () => listeners.delete(f)), get);
+
+let n = 0;
+export function toast(text: string, bad = false) {
+  if (store.toasts.some((t) => t.text === text)) return;
+  const id = ++n;
+  set({ toasts: [...store.toasts.slice(-2), { id, text, bad }] });
+  setTimeout(() => dismiss(id), bad ? 9000 : 4000);
+}
+export const dismiss = (id: number) => set({ toasts: store.toasts.filter((t) => t.id !== id) });
+
+// The token arrives after the # in the address. Keep it only in this tab.
+const fromHash = location.hash.slice(1);
+if (/^[0-9a-f]{64}$/.test(fromHash)) {
+  sessionStorage.setItem("token", fromHash);
+  history.replaceState(null, "", location.pathname);
+}
+const token = sessionStorage.getItem("token") ?? "";
+
+let ws: WebSocket | null = null;
+let wait = 500;
+export function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => ws!.send(JSON.stringify({ token }));
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === "state") {
+      wait = 500;
+      const here = new Set((m.people ?? []).map((p: Person) => p.id));
+      const cursors = Object.fromEntries(Object.entries(store.cursors).filter(([id]) => here.has(id)));
+      set({ state: m, link: "on", cursors });
+    } else if (m.type === "cursor") {
+      set({ cursors: { ...store.cursors, [m.person.id]: { person: m.person, target: m.target ?? undefined, text: m.text || undefined, at: Date.now() } } });
+    } else if (m.type === "toast") toast(m.text, m.bad);
+    else if (m.type === "reload") listenersReload.forEach((f) => f());
+  };
+  ws.onclose = (e) => {
+    if (e.code === 4001) return set({ link: "denied" });
+    set({ link: "off" });
+    setTimeout(connect, wait);
+    wait = Math.min(wait * 1.6, 5000);
+  };
+}
+export const listenersReload = new Set<() => void>();
+
+const raw = (m: object) => {
+  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
+};
+export const ask = (type: string, id = "", value = "") => raw({ type, id, value });
+export const act = (m: { type: string; id?: string; text?: string; role?: string; off?: boolean; target?: Target }) => raw({ type: "do", do: m });

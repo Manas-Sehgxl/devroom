@@ -1,203 +1,372 @@
-// Package room has the state that the host owns: who is in, and who gets each message.
+// Package room has the state that the host owns. Every change goes through Do,
+// which checks what the person is permitted to do.
 package room
 
 import (
-	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
-	"sort"
-	"strconv"
+	"slices"
 	"sync"
 	"time"
 
-	"github.com/flynn/noise"
-
-	"github.com/Manas-Sehgxl/devroom/internal/protocol"
-	"github.com/Manas-Sehgxl/devroom/internal/secure"
+	p "github.com/Manas-Sehgxl/devroom/internal/protocol"
 )
 
+var colors = []string{"#2fc6b0", "#a996ff", "#ff8fb1", "#6cb2ff", "#ffd75e", "#9bd66b", "#ff8a80", "#7fd4f0"}
+
+const maxPeople = 50
+
 type Room struct {
+	Name string
+	// OnText runs, without the lock, when a thread has new text from a person.
+	OnText func(p.Thread)
+	// OnChange runs, without the lock, when the threads must be saved.
+	OnChange func()
+
 	mu      sync.Mutex
-	next    int
-	members map[string]*Member
+	members []*Member
+	roles   map[string]string // kept when a person leaves, so that they get the same role back
+	colors  map[string]string
+	banned  map[string]bool
+	threads []p.Thread
+	def     string // role of a new person
 }
 
-// Member is one person in the room. In carries the messages for that person.
+// Member is one person in the room. In carries the events for that person.
 type Member struct {
-	protocol.Person
-	In   chan protocol.Message
-	room *Room
-	gone chan struct{}
+	In     chan p.Message
+	Gone   chan struct{}
+	room   *Room
+	person p.Person
+	agents []p.Agent
+	tokens float64
+	last   time.Time
 }
 
-func New() *Room { return &Room{members: map[string]*Member{}} }
+func New(name, role string, threads []p.Thread) *Room {
+	for i := range threads { // A task cannot continue after a restart.
+		if k := threads[i].Task; k != nil && (k.State == p.Working || k.State == p.Reading) {
+			k.State = p.Waiting
+		}
+	}
+	return &Room{Name: name, def: role, threads: threads, roles: map[string]string{}, colors: map[string]string{}, banned: map[string]bool{}}
+}
 
-// Enter adds a person. The room gives the ID, so a person cannot take the ID of another.
-func (r *Room) Enter(p protocol.Person) (*Member, error) {
-	if err := p.Validate(); err != nil {
+func newID() string {
+	b := make([]byte, 8)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// Enter adds a person. id comes from their key, so a person who returns is
+// the same person, and nobody can take the ID of another.
+func (r *Room) Enter(id string, who p.Person, host bool) (*Member, error) {
+	if err := who.Validate(); err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.next++
-	p.ID = strconv.Itoa(r.next)
-	m := &Member{Person: p, In: make(chan protocol.Message, 256), room: r, gone: make(chan struct{})}
-	r.members[p.ID] = m
-	r.tellPeople()
+	if r.banned[id] {
+		return nil, errors.New("the host removed you from this room")
+	}
+	if len(r.members) >= maxPeople {
+		return nil, errors.New("this room is full")
+	}
+	for _, m := range r.members {
+		if m.person.ID == id { // The old connection of the same person.
+			r.remove(m, "")
+			break
+		}
+	}
+	who.ID, who.Role = id, r.def
+	if v := r.roles[id]; v != "" {
+		who.Role = v
+	}
+	if host {
+		who.Role = p.Host
+	}
+	r.roles[id] = who.Role
+	if r.colors[id] == "" {
+		r.colors[id] = colors[len(r.colors)%len(colors)]
+	}
+	who.Color = r.colors[id]
+	m := &Member{In: make(chan p.Message, 1024), Gone: make(chan struct{}), room: r, person: who, tokens: 60, last: time.Now()}
+	r.members = append(r.members, m)
+	m.push(p.Message{Type: p.Welcome, Room: r.Name, Person: &who, People: r.people(), Agents: r.agents(), Threads: r.copyThreads()})
+	r.send(p.Message{Type: p.People, People: r.people()}, nil)
 	return m, nil
 }
 
-func (r *Room) tellPeople() {
-	all := make([]protocol.Person, 0, len(r.members))
+func (r *Room) people() []p.Person {
+	out := make([]p.Person, 0, len(r.members))
 	for _, m := range r.members {
-		all = append(all, m.Person)
+		out = append(out, m.person)
 	}
-	sort.Slice(all, func(i, j int) bool {
-		return len(all[i].ID) < len(all[j].ID) || len(all[i].ID) == len(all[j].ID) && all[i].ID < all[j].ID
-	})
+	return out
+}
+
+func (r *Room) agents() []p.Agent {
+	var out []p.Agent
 	for _, m := range r.members {
-		m.push(protocol.Message{Type: protocol.People, People: all})
+		out = append(out, m.agents...)
+	}
+	return out
+}
+
+func clone(t p.Thread) p.Thread {
+	t.Notes = slices.Clone(t.Notes)
+	if t.Task != nil {
+		k := *t.Task
+		t.Task = &k
+	}
+	return t
+}
+
+func (r *Room) copyThreads() []p.Thread {
+	out := make([]p.Thread, len(r.threads))
+	for i, t := range r.threads {
+		out[i] = clone(t)
+	}
+	return out
+}
+
+func (r *Room) Threads() []p.Thread { r.mu.Lock(); defer r.mu.Unlock(); return r.copyThreads() }
+
+// send gives an event to all members but one. The room must be locked.
+func (r *Room) send(e p.Message, not *Member) {
+	for _, m := range slices.Clone(r.members) {
+		if m != not {
+			m.push(e)
+		}
 	}
 }
 
-// push is called with the room locked.
-func (m *Member) push(msg protocol.Message) {
+func (m *Member) push(e p.Message) {
+	if e.Type == p.Cursor && len(m.In) > cap(m.In)/4 {
+		return // The next position replaces this one.
+	}
 	select {
-	case m.In <- msg:
-	case <-m.gone:
-	default: // Too slow. Remove this person so that the others do not wait.
-		delete(m.room.members, m.ID)
-		close(m.gone)
+	case m.In <- e:
+	default: // Too slow. They can connect again.
+		m.room.remove(m, "")
 	}
 }
 
-func (m *Member) Leave() {
-	m.room.mu.Lock()
-	defer m.room.mu.Unlock()
-	if m.room.members[m.ID] == m {
-		delete(m.room.members, m.ID)
-		close(m.gone)
-		m.room.tellPeople()
+// remove takes a member out. The room must be locked.
+func (r *Room) remove(m *Member, reason string) {
+	i := slices.Index(r.members, m)
+	if i < 0 {
+		return
 	}
-}
-
-// Say sends a message to all the others. The sender comes from the room, not from the message.
-func (m *Member) Say(text string) error {
-	from := m.Person
-	msg := protocol.Message{Type: protocol.Chat, From: &from, Text: text}
-	if err := msg.Validate(); err != nil {
-		return err
-	}
-	m.room.mu.Lock()
-	defer m.room.mu.Unlock()
-	for id, o := range m.room.members {
-		if id != m.ID {
-			o.push(msg)
+	if reason != "" {
+		select {
+		case m.In <- p.Message{Type: p.Closed, Text: reason}:
+		default:
 		}
 	}
-	return nil
+	r.members = slices.Delete(r.members, i, i+1)
+	close(m.Gone)
+	for i := range r.threads {
+		if k := r.threads[i].Task; k != nil && k.State == p.Working && k.Owner == m.person.ID {
+			k.State, k.Result = p.Failed, m.person.Name+" left before the agent finished."
+			r.changed(i)
+		}
+	}
+	r.send(p.Message{Type: p.People, People: r.people()}, nil)
+	if len(m.agents) > 0 {
+		r.send(p.Message{Type: p.Agents, Agents: r.agents()}, nil)
+	}
 }
 
-// Serve does the handshake with one teammate and keeps them in the room until they leave.
-func (r *Room) Serve(ctx context.Context, p secure.Pipe, roomID string, me noise.DHKey, secret []byte) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	first, stop := context.WithTimeout(ctx, 15*time.Second)
-	defer stop()
-	ch, err := secure.Accept(first, p, roomID, me, secret)
-	if err != nil {
+func (m *Member) Leave() { m.room.mu.Lock(); defer m.room.mu.Unlock(); m.room.remove(m, "") }
+
+func (m *Member) Role() string { m.room.mu.Lock(); defer m.room.mu.Unlock(); return m.person.Role }
+
+// Close tells all the members that the room ended.
+func (r *Room) Close() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, m := range slices.Clone(r.members) {
+		r.remove(m, "The host closed the room.")
+	}
+}
+
+func (r *Room) changed(i int) {
+	t := clone(r.threads[i])
+	r.send(p.Message{Type: p.Changed, Thread: &t}, nil)
+}
+
+var need = map[string]string{
+	p.Hello: p.View, p.Cursor: p.View, p.Agents: p.Comment, p.New: p.Comment, p.Reply: p.Comment, p.Resolve: p.Comment,
+	p.Edit: p.Editor, p.Claim: p.Editor, p.Update: p.Editor, p.Dismiss: p.Editor, p.Role: p.Host, p.Kick: p.Host,
+}
+
+// Do runs one command from a member. It returns an error that the member can read.
+func (m *Member) Do(c p.Message) error {
+	if err := c.Validate(); err != nil {
 		return err
 	}
-	b, err := ch.Recv(first)
-	if err != nil {
-		return err
+	r := m.room
+	r.mu.Lock()
+	text, save, err := r.do(m, c)
+	r.mu.Unlock()
+	if err == nil && text != nil && r.OnText != nil {
+		r.OnText(*text)
 	}
-	hi, err := protocol.Decode(b)
-	if err != nil || hi.Type != protocol.Hello {
-		return errors.New("the teammate did not send a correct hello")
+	if err == nil && save && r.OnChange != nil {
+		r.OnChange()
 	}
-	m, err := r.Enter(*hi.From)
-	if err != nil {
-		return err
+	return err
+}
+
+func (r *Room) do(m *Member, c p.Message) (text *p.Thread, save bool, err error) {
+	if !slices.Contains(r.members, m) {
+		return nil, false, errors.New("you are not in the room")
 	}
-	defer m.Leave()
-	go func() {
-		defer cancel()
-		for {
-			select {
-			case msg := <-m.In:
-				if ch.Send(ctx, protocol.Encode(msg)) != nil {
-					return
-				}
-			case <-m.gone:
-				return
-			case <-ctx.Done():
-				return
+	if need[c.Type] == "" {
+		return nil, false, errors.New("this is not a command")
+	}
+	if !p.Can(m.person.Role, need[c.Type]) {
+		return nil, false, errors.New("you do not have permission. Ask the host")
+	}
+	now, cost := time.Now(), 4.0
+	if c.Type == p.Cursor {
+		cost = 1
+	}
+	m.tokens = min(120, m.tokens+now.Sub(m.last).Seconds()*40)
+	m.last = now
+	if m.tokens < cost {
+		if c.Type == p.Cursor {
+			return nil, false, nil
+		}
+		return nil, false, errors.New("too many messages. Wait a moment")
+	}
+	m.tokens -= cost
+
+	i := slices.IndexFunc(r.threads, func(t p.Thread) bool { return t.ID == c.ID })
+	switch c.Type {
+	case p.Reply, p.Resolve, p.Edit, p.Claim, p.Update, p.Dismiss:
+		if i < 0 {
+			return nil, false, errors.New("this comment does not exist")
+		}
+	}
+	note := func(agent bool) p.Note {
+		n := p.Note{ID: newID(), By: m.person.ID, Name: m.person.Name, Color: m.person.Color, Lang: m.person.Lang, Agent: agent, Text: c.Text, At: now.UnixMilli()}
+		return n
+	}
+	switch c.Type {
+	case p.Cursor:
+		who := m.person
+		r.send(p.Message{Type: p.Cursor, Person: &who, Target: c.Target, Text: c.Text}, m)
+		return nil, false, nil
+	case p.Hello: // A person changed their own name or language.
+		m.person.Name, m.person.Lang = c.Person.Name, c.Person.Lang
+		r.send(p.Message{Type: p.People, People: r.people()}, nil)
+		return nil, false, nil
+	case p.Agents:
+		if len(c.Agents) > 6 {
+			return nil, false, errors.New("too many agents")
+		}
+		m.agents = nil
+		for _, a := range c.Agents {
+			a.Owner = m.person.ID
+			a.ID = m.person.ID + "/" + p.Tidy(a.Kind, 20)
+			m.agents = append(m.agents, a)
+		}
+		r.send(p.Message{Type: p.Agents, Agents: r.agents()}, nil)
+		return nil, false, nil
+	case p.New:
+		if len(r.threads) >= 1000 {
+			return nil, false, errors.New("this room has too many comments")
+		}
+		r.threads = append(r.threads, p.Thread{ID: newID(), Target: c.Target, Notes: []p.Note{note(false)}, At: now.UnixMilli(),
+			Task: &p.Task{Kind: "task", Text: c.Text, State: p.Reading}})
+		i = len(r.threads) - 1
+		t := clone(r.threads[i])
+		text = &t
+	case p.Reply:
+		t := &r.threads[i]
+		if len(t.Notes) >= 200 {
+			return nil, false, errors.New("this comment has too many replies")
+		}
+		n := note(c.State == "agent")
+		if n.Agent {
+			n.Name, n.Lang = p.Tidy(c.Role, 40), "en"
+			if n.Name == "" {
+				n.Name = "Agent"
 			}
 		}
-	}()
-	for {
-		b, err := ch.Recv(ctx)
-		if err != nil {
-			return err
+		t.Notes = append(t.Notes, n)
+		if t.Task != nil && t.Task.State == p.Waiting && !n.Agent {
+			c := clone(*t)
+			text = &c
 		}
-		msg, err := protocol.Decode(b)
-		if err != nil {
-			return err
+	case p.Resolve:
+		r.threads[i].Resolved = !c.Off
+	case p.Edit:
+		k := r.threads[i].Task
+		if k == nil || k.State == p.Working {
+			return nil, false, errors.New("an agent works on this task now")
 		}
-		if msg.Type != protocol.Chat {
-			return errors.New("a teammate can only send chat messages")
+		k.Text, k.Sarvam, k.Kind, k.State = c.Text, false, "task", p.Waiting
+	case p.Claim:
+		k := r.threads[i].Task
+		if k == nil || k.State == p.Working {
+			return nil, false, errors.New("an agent already works on this task")
 		}
-		if err := m.Say(msg.Text); err != nil {
-			return err
+		k.State, k.Agent, k.AgentK, k.Owner, k.Result, k.File, k.Kind = p.Working, p.Tidy(c.Text, 40), p.Tidy(c.State, 20), m.person.ID, "", "", "task"
+	case p.Update:
+		k := r.threads[i].Task
+		if k == nil || k.State != p.Working || k.Owner != m.person.ID {
+			return nil, false, errors.New("your agent does not have this task")
 		}
+		k.File = c.File
+		if c.State == p.Done || c.State == p.Failed {
+			k.State, k.Result = c.State, c.Text
+		}
+	case p.Dismiss:
+		k := r.threads[i].Task
+		if k == nil || k.State == p.Working {
+			return nil, false, errors.New("an agent works on this task now")
+		}
+		k.State = p.Dismissed
+	case p.Role, p.Kick:
+		j := slices.IndexFunc(r.members, func(o *Member) bool { return o.person.ID == c.ID })
+		if j < 0 || r.members[j] == m {
+			return nil, false, errors.New("you cannot change this person")
+		}
+		if c.Type == p.Kick {
+			r.banned[c.ID] = true
+			r.remove(r.members[j], "The host removed you from the room.")
+			return nil, false, nil
+		}
+		r.members[j].person.Role, r.roles[c.ID] = c.Role, c.Role
+		r.send(p.Message{Type: p.People, People: r.people()}, nil)
+		return nil, false, nil
+	}
+	r.changed(i)
+	return text, true, nil
+}
+
+// SetTask saves what Sarvam understood. seen is the number of notes that Sarvam
+// read, so an old answer cannot replace a newer one.
+func (r *Room) SetTask(id string, seen int, kind, text string, sarvam bool) {
+	r.mu.Lock()
+	i := slices.IndexFunc(r.threads, func(t p.Thread) bool { return t.ID == id })
+	ok := i >= 0 && len(r.threads[i].Notes) == seen && r.threads[i].Task != nil &&
+		(r.threads[i].Task.State == p.Reading || r.threads[i].Task.State == p.Waiting)
+	if ok {
+		k := r.threads[i].Task
+		k.Kind, k.Text, k.Sarvam, k.State = kind, p.Tidy(text, p.MaxText), sarvam, p.Waiting
+		r.changed(i)
+	}
+	r.mu.Unlock()
+	if ok && r.OnChange != nil {
+		r.OnChange()
 	}
 }
 
-// Guest is the teammate's side of the room.
-type Guest struct {
-	ch *secure.Channel
-	In chan protocol.Message // closed when the room ends
-}
-
-func Join(ctx context.Context, p secure.Pipe, inv secure.Invite, me protocol.Person) (*Guest, error) {
-	k, err := secure.NewKeypair()
-	if err != nil {
-		return nil, err
-	}
-	ch, err := secure.Dial(ctx, p, inv, k)
-	if err != nil {
-		return nil, err
-	}
-	if err := ch.Send(ctx, protocol.Encode(protocol.Message{Type: protocol.Hello, From: &me})); err != nil {
-		return nil, err
-	}
-	g := &Guest{ch, make(chan protocol.Message, 256)}
-	go func() {
-		defer close(g.In)
-		defer ch.Close() // The host must always see that this person left.
-		for {
-			b, err := ch.Recv(ctx)
-			if err != nil {
-				return
-			}
-			m, err := protocol.Decode(b)
-			if err != nil {
-				return
-			}
-			select {
-			case g.In <- m:
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-	return g, nil
-}
-
-func (g *Guest) Say(ctx context.Context, text string) error {
-	m := protocol.Message{Type: protocol.Chat, Text: text}
-	if err := m.Validate(); err != nil {
-		return err
-	}
-	return g.ch.Send(ctx, protocol.Encode(m))
-}
+// SetDefaultRole changes the role of people who join for the first time.
+func (r *Room) SetDefaultRole(role string) { r.mu.Lock(); r.def = role; r.mu.Unlock() }
+func (r *Room) DefaultRole() string        { r.mu.Lock(); defer r.mu.Unlock(); return r.def }

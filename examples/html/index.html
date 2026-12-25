@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tallybook</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <strong>Tallybook</strong>
+      <nav><a href="#" class="now">Cash flow</a><a href="#">Invoices</a><a href="#">Customers</a><a href="#">Reports</a></nav>
+    </header>
+    <main>
+      <div class="title">
+        <div>
+          <h1>Cash flow</h1>
+          <p>July to December 2026</p>
+        </div>
+        <a class="send" href="#">Send invoice</a>
+      </div>
+      <section class="chart" aria-label="Money in and money out by month">
+        <div class="month"><i style="height: 62%"></i><i style="height: 41%"></i><span>Jul</span></div>
+        <div class="month"><i style="height: 70%"></i><i style="height: 48%"></i><span>Aug</span></div>
+        <div class="month"><i style="height: 58%"></i><i style="height: 52%"></i><span>Sep</span></div>
+        <div class="month"><i style="height: 84%"></i><i style="height: 50%"></i><span>Oct</span></div>
+        <div class="month"><i style="height: 91%"></i><i style="height: 57%"></i><span>Nov</span></div>
+        <div class="month"><i style="height: 100%"></i><i style="height: 61%"></i><span>Dec</span></div>
+      </section>
+      <h2>Invoices</h2>
+      <table>
+        <tr><td>INV-208</td><td>Kaveri Textiles</td><td>22 Dec</td><td>₹48,500</td><td><b class="status paid">Paid</b></td></tr>
+        <tr><td>INV-207</td><td>Lotus Clinic</td><td>18 Dec</td><td>₹21,000</td><td><b class="status due">Due soon</b></td></tr>
+        <tr><td>INV-204</td><td>Orbit Motors</td><td>2 Dec</td><td>₹36,750</td><td><b class="status overdue">Overdue</b></td></tr>
+        <tr><td>INV-203</td><td>Banyan Foods</td><td>29 Nov</td><td>₹15,200</td><td><b class="status paid">Paid</b></td></tr>
+        <tr><td>INV-201</td><td>Nilgiri Traders</td><td>24 Nov</td><td>₹62,300</td><td><b class="status paid">Paid</b></td></tr>
+      </table>
+    </main>
+  </body>
+</html>
