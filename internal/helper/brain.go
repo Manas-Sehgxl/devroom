@@ -16,6 +16,7 @@ import (
 	"github.com/Manas-Sehgxl/devroom/internal/agents"
 	"github.com/Manas-Sehgxl/devroom/internal/config"
 	p "github.com/Manas-Sehgxl/devroom/internal/protocol"
+	"github.com/Manas-Sehgxl/devroom/internal/sarvam"
 )
 
 var errNoKey = errors.New("this needs a Sarvam key. Run \"devroom key\" and start Devroom again")
@@ -178,7 +179,10 @@ func (h *Helper) speak(t p.Thread) {
 	if !on {
 		return
 	}
-	text = t.Task.Agent + ": " + text
+	if i := strings.Index(text, ". "); i > 0 {
+		text = text[:i+1] // The first sentence is enough to hear.
+	}
+	text = t.Task.Agent + ": " + p.Tidy(text, 180)
 	if lang != "en" {
 		s, err := h.Sarvam.Translate(h.ctx, text, "en", lang, p.Languages)
 		if err != nil {
@@ -249,41 +253,116 @@ func (h *Helper) settings(what, value string) error {
 	return s.Save()
 }
 
+// reply sends the answer of an endpoint for the window.
+func reply(rw http.ResponseWriter, code int, v any) {
+	rw.Header().Set("Content-Type", "application/json")
+	rw.WriteHeader(code)
+	json.NewEncoder(rw).Encode(v)
+}
+
+func fail(rw http.ResponseWriter, code int, err error) {
+	reply(rw, code, map[string]string{"error": err.Error()})
+}
+
+// ready checks a request from the window that needs Sarvam.
+func (w *window) ready(rw http.ResponseWriter, q *http.Request) bool {
+	if q.Method != "POST" || !w.allowed(q) {
+		fail(rw, http.StatusForbidden, errBad)
+		return false
+	}
+	if w.h.Sarvam == nil {
+		fail(rw, http.StatusBadRequest, errNoKey)
+		return false
+	}
+	return true
+}
+
 // voice turns a recording from the window into text.
 func (w *window) voice(rw http.ResponseWriter, q *http.Request) {
-	h := w.h
-	fail := func(code int, err error) {
-		rw.Header().Set("Content-Type", "application/json")
-		rw.WriteHeader(code)
-		json.NewEncoder(rw).Encode(map[string]string{"error": err.Error()})
-	}
-	if q.Method != "POST" || !w.allowed(q) {
-		fail(http.StatusForbidden, errBad)
-		return
-	}
-	if h.Sarvam == nil {
-		fail(http.StatusBadRequest, errNoKey)
+	if !w.ready(rw, q) {
 		return
 	}
 	kind, _, _ := strings.Cut(q.Header.Get("Content-Type"), ";")
 	if !strings.HasPrefix(kind, "audio/") {
-		fail(http.StatusBadRequest, errBad)
+		fail(rw, http.StatusBadRequest, errBad)
 		return
 	}
 	b, err := io.ReadAll(http.MaxBytesReader(rw, q.Body, 8<<20))
 	if err != nil {
-		fail(http.StatusBadRequest, errors.New("the recording is too long"))
+		fail(rw, http.StatusBadRequest, errors.New("the recording is too long"))
 		return
 	}
 	var words []string
 	if s := p.Tidy(q.URL.Query().Get("near"), 60); s != "" {
 		words = append(words, s)
 	}
-	s, _, err := h.Sarvam.Dictate(q.Context(), b, kind, words)
+	s, _, err := w.h.Sarvam.Dictate(q.Context(), b, kind, words)
 	if err != nil {
-		fail(http.StatusBadGateway, err)
+		fail(rw, http.StatusBadGateway, err)
 		return
 	}
-	rw.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(rw).Encode(map[string]string{"text": p.Tidy(s, p.MaxText)})
+	reply(rw, http.StatusOK, map[string]string{"text": p.Tidy(s, p.MaxText)})
+}
+
+const docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+// brief reads a document and finds the requests in it. It posts nothing. The
+// person reads the requests first, and the window sends them as comments.
+func (w *window) brief(rw http.ResponseWriter, q *http.Request) {
+	if !w.ready(rw, q) {
+		return
+	}
+	q.Body = http.MaxBytesReader(rw, q.Body, 11<<20)
+	if err := q.ParseMultipartForm(11 << 20); err != nil {
+		fail(rw, http.StatusBadRequest, errors.New("the file is larger than 10 MB"))
+		return
+	}
+	defer q.MultipartForm.RemoveAll()
+	f, head, err := q.FormFile("file")
+	if err != nil {
+		fail(rw, http.StatusBadRequest, errBad)
+		return
+	}
+	defer f.Close()
+	b, err := io.ReadAll(f)
+	if err != nil {
+		fail(rw, http.StatusBadRequest, errBad)
+		return
+	}
+	mime, ext := http.DetectContentType(b), ""
+	switch {
+	case mime == "application/pdf":
+		ext = ".pdf"
+	case mime == "image/png":
+		ext = ".png"
+	case mime == "image/jpeg":
+		ext = ".jpg"
+	case mime == "application/zip" && strings.HasSuffix(strings.ToLower(head.Filename), ".docx"):
+		mime, ext = docx, ".docx"
+	default:
+		fail(rw, http.StatusBadRequest, errors.New("use a PDF, a PNG or JPEG picture, or a Word file (.docx)"))
+		return
+	}
+	var places []string
+	if json.Unmarshal([]byte(q.FormValue("places")), &places) != nil || len(places) > 250 {
+		fail(rw, http.StatusBadRequest, errBad)
+		return
+	}
+	for i := range places {
+		places[i] = p.Tidy(places[i], 200)
+	}
+	text, err := w.h.Sarvam.Read(q.Context(), "document"+ext, mime, b) // The real name can be private.
+	if err != nil {
+		fail(rw, http.StatusBadGateway, err)
+		return
+	}
+	points, err := w.h.Sarvam.Points(q.Context(), text, places)
+	if err != nil {
+		fail(rw, http.StatusBadGateway, err)
+		return
+	}
+	for i := range points {
+		points[i].Text = p.Tidy(points[i].Text, p.MaxText)
+	}
+	reply(rw, http.StatusOK, map[string]any{"points": append([]sarvam.Point{}, points...)})
 }

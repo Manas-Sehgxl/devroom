@@ -49,7 +49,7 @@ export function connect() {
       if (m.for === store.busy) set({ busy: "" });
       toast(m.text, m.bad);
     } else if (m.type === "suggestion") set({ hint: { path: m.path, text: m.text }, busy: "" });
-    else if (m.type === "audio") void new Audio("data:audio/mpeg;base64," + m.data).play().catch(() => {});
+    else if (m.type === "audio") read(m.data);
     else if (m.type === "versions") set({ look: m.versions, hint: null });
     else if (m.type === "backups") set({ saved: m.items });
     else if (m.type === "reload") listenersReload.forEach((f) => f());
@@ -60,6 +60,13 @@ export function connect() {
     setTimeout(connect, wait);
     wait = Math.min(wait * 1.6, 5000);
   };
+}
+// read plays speech. The browser blocks sound until the person uses the page.
+function read(data: string) {
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: "audio/mpeg" }));
+  const a = new Audio(url);
+  a.onended = a.onerror = () => URL.revokeObjectURL(url);
+  void a.play().catch(() => URL.revokeObjectURL(url));
 }
 export const listenersReload = new Set<() => void>();
 
@@ -77,6 +84,17 @@ export async function dictate(audio: Blob, near: string) {
   const m = await r.json();
   if (!r.ok) throw new Error(m.error);
   return m.text as string;
+}
+export type Point = { text: string; place: number };
+// brief sends a document to the helper, and gets the requests in it.
+export async function brief(file: File, places: string[], stop: AbortSignal) {
+  const f = new FormData();
+  f.append("file", file);
+  f.append("places", JSON.stringify(places));
+  const r = await fetch("/brief", { method: "POST", body: f, signal: stop, headers: { Authorization: "Bearer " + token } });
+  const m = await r.json();
+  if (!r.ok) throw new Error(m.error);
+  return m.points as Point[];
 }
 export const closeLook = () => set({ look: null });
 export const act = (m: { type: string; id?: string; text?: string; role?: string; off?: boolean; target?: Target }) => raw({ type: "do", do: m });

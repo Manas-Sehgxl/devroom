@@ -266,3 +266,18 @@ pre.theirs { background: #10283a; color: #bfe8ff; }
 .again { color: #ffd75e; }
 .far { display: grid; gap: 9px; justify-items: start; }
 .far p { color: #f3cf63; }
+
+.brief { width: min(720px, calc(100vw - 48px)); }
+.brief .words { color: var(--soft); max-width: 60ch; }
+.brief .reading { color: #ffb78d; animation: pulse 0.8s var(--out) infinite alternate; }
+.brief ul { list-style: none; padding: 0; overflow: auto; display: grid; gap: 4px; }
+.brief li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.brief li:first-child { border-top: 0; }
+.brief li.none { display: block; color: var(--soft); }
+.brief li > div { display: grid; gap: 7px; justify-items: start; }
+.brief li small { color: var(--dim); font-size: 13.5px; }
+.brief li.off > div { opacity: 0.5; }
+.brief input[type="checkbox"] { width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--orange); }
+.brief textarea { height: auto; field-sizing: content; width: 100%; font: 600 16px/1.45 var(--body); white-space: pre-wrap; background: none; border: 0; padding: 0; outline-offset: 4px; }
+.brief .chip { font-size: 13.5px; padding: 3px 5px 3px 10px; max-width: 100%; }
+.brief .chip button { padding: 0 6px; }

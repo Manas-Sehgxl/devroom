@@ -41,6 +41,13 @@ Devroom is one Go program. Each person runs it on their own computer. We call th
 4. A person who can edit clicks **Send**. Their own helper starts their own agent in their own copy of the project.
 5. Code sync sends the changed files to the others, and each app updates.
 
+## How a document becomes comments
+
+1. The window asks the layer in the app for the visible elements of the page.
+2. The helper sends the file to Sarvam Document AI, which returns the text.
+3. Sarvam 105B finds the requests in the text, and picks an element for each one. If it is not sure, it picks none.
+4. The person checks, changes or removes requests. Then the window sends them as normal comments.
+
 ## Code sync
 
 The host has one numbered version of each file.

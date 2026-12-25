@@ -1,7 +1,7 @@
 // This script runs inside the app that the team builds. It draws the cursors,
 // boxes and pins, and tells the Devroom window where the pointer is. It has no
 // token and cannot control the room.
-import { describe, find } from "./find";
+import { describe, find, outline } from "./find";
 import type { Cursor, FromProbe, Pin, Scene, Target } from "./types";
 
 const me = document.currentScript as HTMLScriptElement | null;
@@ -212,7 +212,8 @@ function start() {
       document.documentElement.style.cursor = scene.picking ? "crosshair" : "";
       const p = scene.focus !== before && scene.pins.find((x) => x.id === scene.focus);
       if (p) locate("pin" + p.id, p.target)?.scrollIntoView({ block: "center", behavior: "smooth" });
-    } else if (m.type === "reload") location.reload();
+    } else if (m.type === "outline") tell({ type: "outline", targets: outline(page()) });
+    else if (m.type === "reload") location.reload();
   });
 
   let last = "";

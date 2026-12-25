@@ -107,7 +107,7 @@ func (c *Client) do(q *http.Request, out any) error {
 		return errors.New("cannot reach Sarvam")
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
+	if res.StatusCode/100 != 2 {
 		return statusError(res.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(out)

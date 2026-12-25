@@ -71,6 +71,10 @@ func (w *window) ServeHTTP(rw http.ResponseWriter, q *http.Request) {
 		w.voice(rw, q)
 		return
 	}
+	if q.URL.Path == "/brief" {
+		w.brief(rw, q)
+		return
+	}
 	if q.URL.Path == "/agent" {
 		w.agentCall(rw, q)
 		return

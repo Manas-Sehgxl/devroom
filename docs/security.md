@@ -60,3 +60,4 @@ Only the helper of a person who has a key sends data to Sarvam:
 - file names and the files that the Sarvam agent opens
 - the lines around a conflict, if you click **Ask Sarvam to merge**
 - your recording, if you use the microphone
+- a document that you add, together with the visible text of the page. Sarvam can keep documents for up to 45 days

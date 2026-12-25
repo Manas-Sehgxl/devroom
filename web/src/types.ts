@@ -64,4 +64,5 @@ export type FromProbe =
   | { type: "picked"; target: Target }
   | { type: "pin"; id: string }
   | { type: "missing"; ids: string[] }
+  | { type: "outline"; targets: Target[] }
   | { type: "key"; key: string };

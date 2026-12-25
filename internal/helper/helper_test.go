@@ -75,7 +75,7 @@ func TestWindowRefusesOtherSites(t *testing.T) {
 			t.Error(name, r.Status)
 		}
 	}
-	for _, path := range []string{"/agent", "/voice"} {
+	for _, path := range []string{"/agent", "/voice", "/brief"} {
 		for _, token := range []string{"", "Bearer ", "Bearer wrong"} {
 			if r := ask(t, h.win, path, func(q *http.Request) { q.Method = "POST"; q.Header.Set("Authorization", token) }); r.StatusCode != http.StatusForbidden {
 				t.Error(path, token, r.Status)

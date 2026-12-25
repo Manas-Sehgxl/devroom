@@ -1,5 +1,6 @@
-import { ArrowUp, Mic, MousePointerClick, Square, X } from "lucide-react";
+import { ArrowUp, FileText, Mic, MousePointerClick, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Brief } from "./Brief";
 import { act, ask, dictate, listenersReload, toast, useStore } from "./store";
 import type { Cursor, FromProbe, Pin, Scene, State, Target } from "./types";
 import { colorOf } from "./ui";
@@ -17,6 +18,9 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
   const [mode, setMode] = useState<Mode>("comment");
   const [text, setText] = useState("");
   const [said, setSaid] = useState(""); // cursor chat that stays for a moment
+  const [doc, setDoc] = useState<File | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const outline = useRef<((t: Target[]) => void) | null>(null);
   const at = useRef<Target | null>(null);
   const [src, origin] = useMemo(() => {
     const u = new URL(s.app.url);
@@ -94,6 +98,9 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
         case "missing":
           setMissing(m.ids);
           break;
+        case "outline":
+          outline.current?.(Array.isArray(m.targets) ? m.targets : []);
+          break;
         case "key":
           key(m.key);
       }
@@ -137,6 +144,14 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
     else act({ type: "new", text: v, target: target ?? undefined }), setTarget(null);
     setText("");
   };
+  // places asks the app what is on the page now. Without an app, the comments have no element.
+  const places = () =>
+    new Promise<Target[]>((ok) => {
+      if (!live) return ok([]);
+      const t = setTimeout(() => ok([]), 1500);
+      outline.current = (all) => (clearTimeout(t), ok(all));
+      post({ type: "outline" });
+    });
   const leaveChat = () => (setMode("comment"), setText(""), point(at.current));
 
   return (
@@ -181,12 +196,29 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
               else setTarget(null), setPicking(false);
             }}
           />
+          {s.sarvam && mode === "comment" && (
+            <button type="button" className="mic" aria-label="Add notes or a document" title="Add notes or a document" onClick={() => file.current?.click()}>
+              <FileText size={18} />
+            </button>
+          )}
           {s.sarvam && mode === "comment" && <Voice near={target?.text ?? ""} done={(v) => (setText((t) => (t ? t + " " : "") + v), input.current?.focus())} />}
           <button className="go" aria-label="Send" disabled={!text.trim()}>
             <ArrowUp size={19} />
           </button>
         </form>
       )}
+      <input
+        ref={file}
+        type="file"
+        hidden
+        aria-label="Document"
+        accept=".pdf,.png,.jpg,.jpeg,.docx"
+        onChange={(e) => {
+          setDoc(e.target.files?.[0] ?? null);
+          e.target.value = "";
+        }}
+      />
+      {doc && <Brief file={doc} places={places} close={() => setDoc(null)} />}
       <span className="page">{page !== "/" ? page : ""}</span>
     </main>
   );
