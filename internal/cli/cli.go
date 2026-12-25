@@ -315,6 +315,9 @@ func join(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if list, err := os.ReadDir(o.Project.Dir); err == nil && len(list) == 0 {
+		o.HasProject, o.Empty = true, true // The project can come from the room.
+	}
 	key, err := secure.Identity(config.Dir())
 	if err != nil {
 		return err

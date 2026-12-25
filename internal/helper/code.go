@@ -29,7 +29,10 @@ func (h *Helper) OnCode(from string, b []byte) {
 }
 
 func (h *Helper) codeChanged(disk bool) {
-	if disk && h.Project.Static && h.App == "" {
+	if disk {
+		h.arrived()
+	}
+	if disk && h.project().Static && h.App == "" {
 		h.win.send(map[string]string{"type": "reload"})
 	}
 	h.win.changed()

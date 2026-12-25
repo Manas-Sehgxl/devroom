@@ -30,6 +30,7 @@ export async function world() {
       const h = { p, home, out: "", stop: () => new Promise((r) => (p.exitCode !== null ? r() : (p.once("exit", r), p.kill("SIGTERM")))) };
       procs.push(h);
       for (const s of [p.stdout, p.stderr]) s.on("data", (b) => (h.out += b));
+      if (process.env.RACE) p.stderr.on("data", (b) => /DATA RACE|panic/.test(b) && console.log(String(b).slice(0, 2500)));
       const find = async (re) => {
         for (let i = 0; i < 100; i++) {
           const m = re.exec(h.out);

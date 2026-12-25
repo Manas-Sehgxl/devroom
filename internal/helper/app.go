@@ -46,7 +46,7 @@ func newApp(h *Helper) *app { return &app{h: h} }
 func (a *app) ready() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.proxy != nil || a.h.Project.Static
+	return a.proxy != nil || a.h.project().Static
 }
 
 // find looks for the dev server until there is one, and again when it stops.
@@ -68,7 +68,7 @@ func (a *app) find(ctx context.Context) {
 		}
 		if a.h.App != "" {
 			a.set(a.h.App)
-		} else if a.h.HasProject && !a.h.Project.Static {
+		} else if a.h.HasProject && !a.h.project().Static {
 			if u := detect.Server(a.h.Project.Dir, map[int]bool{a.Port: true, a.h.win.Port: true}); u != "" {
 				a.set(u)
 			}
@@ -149,7 +149,7 @@ func (a *app) inject(b []byte) []byte {
 func (a *app) wait(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusBadGateway)
-	fmt.Fprintf(w, `<!doctype html><title>Waiting</title><meta http-equiv=refresh content=2><body style="font:16px system-ui;background:#111b20;color:#a9b9be;display:grid;place-items:center;height:90vh"><p>Waiting for your dev server. Start it with <b>%s</b>.`, html.EscapeString(cmp.Or(a.h.Project.Script, "its usual command")))
+	fmt.Fprintf(w, `<!doctype html><title>Waiting</title><meta http-equiv=refresh content=2><body style="font:16px system-ui;background:#111b20;color:#a9b9be;display:grid;place-items:center;height:90vh"><p>Waiting for your dev server. Start it with <b>%s</b>.`, html.EscapeString(cmp.Or(a.h.project().Script, "its usual command")))
 }
 
 func (a *app) ServeHTTP(w http.ResponseWriter, q *http.Request) {
@@ -174,7 +174,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	switch {
 	case next != nil:
 		next.ServeHTTP(w, q)
-	case a.h.Project.Static:
+	case a.h.project().Static:
 		a.static(w, q)
 	default:
 		a.wait(w)

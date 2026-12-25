@@ -16,6 +16,12 @@ function about(r: RoomEntry) {
 }
 
 export function Rail({ s }: { s: State }) {
+  const tint = new Map<string, string>(); // Each room has its own colour, as long as there are enough.
+  for (const r of s.rooms) {
+    const k = hash(r.dir || r.name);
+    const free = colors.map((_, i) => colors[(k + i) % colors.length]).find((c) => ![...tint.values()].includes(c));
+    tint.set(r.dir || r.name, free ?? colors[k % colors.length]);
+  }
   const [adding, setAdding] = useState(false);
   const [dir, setDir] = useState("");
   const [busy, setBusy] = useState("");
@@ -34,7 +40,7 @@ export function Rail({ s }: { s: State }) {
           const body = (
             <>
               <span className="rn">
-                <i style={{ background: colors[hash(r.dir || r.name) % colors.length] }} />
+                <i style={{ background: tint.get(r.dir || r.name) }} />
                 <b>{r.name}</b>
                 {r.open && r.waiting > 0 && <em title={plural(r.waiting, "task") + " to decide"}>{r.waiting}</em>}
               </span>

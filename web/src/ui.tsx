@@ -6,7 +6,7 @@ export const colorOf = (kind = "") => agentColor[kind] ?? "#c3d0d4";
 export function Avatar({ name, color, agent, small }: { name: string; color: string; agent?: boolean; small?: boolean }) {
   return (
     <span aria-hidden className={`av${agent ? " sq" : ""}${small ? " sm" : ""}`} style={{ background: color }}>
-      {[...name.trim()][0]?.toUpperCase() ?? "?"}
+      {agent ? name.slice(0, 2) : ([...name.trim()][0]?.toUpperCase() ?? "?")}
     </span>
   );
 }

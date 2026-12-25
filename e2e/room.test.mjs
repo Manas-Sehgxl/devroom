@@ -2,7 +2,7 @@
 // and two browsers. Run: npm run e2e (in web/). It needs Google Chrome.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { after, before, test } from "node:test";
@@ -141,6 +141,23 @@ test("secrets stay on the computer", async () => {
   assert.ok(!existsSync(join(pb, ".env")) && !existsSync(join(pb, "id_rsa")));
   const r = await A.page.request.get((await A.page.locator("iframe").getAttribute("src")).replace(/\/$/, "") + "/.env");
   assert.equal(r.status(), 404);
+});
+
+test("a teammate with an empty folder gets the project from the room", async () => {
+  await A.page.getByRole("button", { name: "Invite" }).click();
+  await A.page.getByLabel("New people").selectOption("edit");
+  await A.page.keyboard.press("Escape");
+  const dir = join(w.dir, "empty");
+  mkdirSync(dir);
+  const c = await w.helper("meera", ["join", a.invite, "-dir", dir, "-name", "Meera", "-no-open", "-port", "4340"]);
+  const C = await w.open("Meera", c.url);
+  await C.page.getByRole("button", { name: "Get the files" }).click();
+  await C.app.locator("h1").waitFor();
+  assert.equal(read(dir, "style.css"), read(pa, "style.css"));
+  assert.ok(!existsSync(join(dir, ".env")));
+  await C.shot("empty");
+  await C.page.close();
+  await c.stop();
 });
 
 test("the window refuses a wrong token", async () => {

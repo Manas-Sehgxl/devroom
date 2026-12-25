@@ -14,6 +14,7 @@ export function CodeStatus({ s }: { s: State }) {
   const may = s.me.role === "host" || s.me.role === "edit";
   if (!c || !may) return null;
   const wait = c.items.filter((i) => i.state !== "held").length;
+  if (s.app.empty) return null;
   const now = !c.on ? "Code not shared" : c.paused ? "Paused" : wait ? `${wait} ${wait === 1 ? "file needs" : "files need"} you` : "Code in sync";
   const tone = !c.on ? "" : c.paused || wait ? " wait" : " fine";
   return (

@@ -39,7 +39,7 @@ export type State = {
   speak: boolean;
   model: string;
   models: string[] | null;
-  app: { url: string; ready: boolean; script: string; project: boolean; dir: string };
+  app: { url: string; ready: boolean; script: string; project: boolean; empty: boolean; dir: string };
   languages: Record<string, string>;
   rooms: RoomEntry[];
   invite?: string;

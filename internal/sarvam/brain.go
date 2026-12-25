@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -97,14 +98,17 @@ type Answer struct {
 // Tool describes a function that the model can call.
 type Tool struct {
 	Name, About string
-	Params      map[string]string // name to description. All are text and required.
+	Params      map[string]string // name to description
+	Optional    []string
 }
 
 func (t Tool) MarshalJSON() ([]byte, error) {
 	props, need := map[string]any{}, []string{}
 	for k, v := range t.Params {
 		props[k] = map[string]string{"type": "string", "description": v}
-		need = append(need, k)
+		if !slices.Contains(t.Optional, k) {
+			need = append(need, k)
+		}
 	}
 	return json.Marshal(map[string]any{"type": "function", "function": map[string]any{"name": t.Name, "description": t.About,
 		"parameters": map[string]any{"type": "object", "properties": props, "required": need}}})

@@ -255,7 +255,7 @@ func (w *window) state() []byte {
 	s := map[string]any{"type": "state", "room": h.room, "me": h.me, "people": h.people, "agents": h.theirs, "threads": h.threads, "tr": h.tr,
 		"online": h.online, "problem": h.problem, "ended": h.ended, "host": h.Host != nil, "sarvam": h.Sarvam != nil, "myAgents": kinds, "undo": h.undo, "code": code, "asking": h.asking, "news": len(h.news), "summary": h.summary,
 		"speak": h.Speak, "model": h.Model, "models": h.models,
-		"app":       map[string]any{"url": h.appURL, "ready": h.app.ready(), "script": h.Project.Script, "project": h.HasProject, "dir": h.Project.Dir},
+		"app":       map[string]any{"url": h.appURL, "ready": h.app.ready(), "script": h.project().Script, "project": h.HasProject, "empty": h.empty(), "dir": h.Project.Dir},
 		"languages": p.Languages, "rooms": rooms}
 	if h.Host != nil {
 		s["tunnel"] = map[bool]string{true: "none"}[h.RelayPort == 0]

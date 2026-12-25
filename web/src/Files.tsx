@@ -18,8 +18,8 @@ const short = (a: string[], b: string[]) => {
 // Files shows the files that need a decision from this person.
 export function Files({ s }: { s: State }) {
   const c = s.code;
-  if (!c?.on || (!c.items.length && !c.paused)) return null;
-  const first = c.items.filter((i) => i.state === "differs");
+  const first = c?.items.filter((i) => i.state === "differs") ?? [];
+  if (!c?.on || (!c.items.length && !c.paused) || (s.app.empty && first.length === c.items.length)) return null;
   const rest = c.items.filter((i) => i.state !== "differs");
   return (
     <section>
@@ -43,7 +43,7 @@ export function Files({ s }: { s: State }) {
           </div>
         </div>
       )}
-      {first.length > 0 && <First items={first} />}
+      {first.length > 0 && !s.app.empty && <First items={first} />}
       {rest.map((i) => (
         <File key={i.path} i={i} host={s.host} />
       ))}

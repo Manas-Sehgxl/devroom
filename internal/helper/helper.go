@@ -34,6 +34,7 @@ type Room interface {
 type Options struct {
 	Project    detect.Project
 	HasProject bool
+	Empty      bool   // the folder is empty, and the project can come from the room
 	App        string // address of the dev server. Empty means: find it.
 	Me         p.Person
 	Sarvam     *sarvam.Client
@@ -54,6 +55,12 @@ type Helper struct {
 	sync   *syncer.Engine // nil without a project
 
 	SendCode func(person string, b []byte) error
+
+	kind struct { // Project, when it is not known at the start
+		sync.Mutex
+		pr    detect.Project
+		empty bool
+	}
 
 	mu       sync.Mutex
 	me       p.Person
@@ -92,6 +99,7 @@ func New(o Options) *Helper {
 	for _, a := range h.agents {
 		h.mine[a.Kind()] = p.Agent{Kind: a.Kind(), Name: a.Name(), State: "idle"}
 	}
+	h.kind.pr, h.kind.empty = o.Project, o.Empty
 	if o.HasProject {
 		e, err := syncer.New(syncer.Options{Dir: o.Project.Dir, Host: o.Host != nil, Send: h.sendCode, Changed: h.codeChanged, Me: func() string {
 			h.mu.Lock()
@@ -106,6 +114,27 @@ func New(o Options) *Helper {
 	h.win = newWindow(h)
 	h.app = newApp(h)
 	return h
+}
+
+func (h *Helper) project() detect.Project {
+	h.kind.Lock()
+	defer h.kind.Unlock()
+	return h.kind.pr
+}
+
+// empty is true until the project arrives from the room.
+func (h *Helper) empty() bool { h.kind.Lock(); defer h.kind.Unlock(); return h.kind.empty }
+
+// arrived looks at the folder again after files came in.
+func (h *Helper) arrived() {
+	h.kind.Lock()
+	defer h.kind.Unlock()
+	if !h.kind.empty {
+		return
+	}
+	if pr, ok := detect.Find(h.Project.Dir); ok {
+		h.kind.pr, h.kind.empty = pr, false
+	}
 }
 
 // LoadThreads reads the comments of the last time that this project was open.

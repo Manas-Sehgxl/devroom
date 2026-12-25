@@ -1,6 +1,6 @@
 import { ArrowUp, Mic, MousePointerClick, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { act, dictate, listenersReload, toast, useStore } from "./store";
+import { act, ask, dictate, listenersReload, toast, useStore } from "./store";
 import type { Cursor, FromProbe, Pin, Scene, State, Target } from "./types";
 import { colorOf } from "./ui";
 
@@ -235,13 +235,33 @@ function Voice({ near, done }: { near: string; done: (text: string) => void }) {
 }
 
 function Waiting({ s }: { s: State }) {
+  const n = s.code?.items.length ?? 0;
+  const [busy, setBusy] = useState(false);
+  if (s.app.empty)
+    return (
+      <div className="empty">
+        <h2>Get the project from the room</h2>
+        {s.code?.on ? (
+          <>
+            <p>
+              This folder is empty: <code>{s.app.dir}</code>. The room has {n === 1 ? "1 file" : `${n} files`} for you. Secrets and packages do not come with them.
+            </p>
+            <button className="btn main" disabled={!n || busy} onClick={() => (setBusy(true), ask("decideAll", "", "theirs"))}>
+              {busy ? "Getting the files…" : "Get the files"}
+            </button>
+          </>
+        ) : (
+          <p>You can comment now. To get the code, ask the host to let you edit.</p>
+        )}
+      </div>
+    );
   return (
     <div className="empty">
       {s.app.project ? (
         <>
           <h2>Start your dev server</h2>
           <p>
-            Run <code>{s.app.script || "your dev command"}</code> in <code>{s.app.dir}</code>. Devroom finds it and shows your app here.
+            Run <code>{s.app.script || "your dev command"}</code> in <code>{s.app.dir}</code>. If the project is new here, install its packages first. Devroom finds the server and shows your app here.
           </p>
         </>
       ) : (

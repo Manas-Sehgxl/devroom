@@ -42,13 +42,15 @@ func fake(t *testing.T, calls [][2]string) (*sarvam.Client, *[]string) {
 func TestSarvamAgent(t *testing.T) {
 	dir := project(t)
 	api, seen := fake(t, [][2]string{
-		{"edit_file", `{"path":"style.css","old":"padding: 4px","new":"padding: 12px"}`}, // not read yet
+		{"replace_lines", `{"path":"style.css","first":3,"last":3,"text":"x"}`}, // not read yet
 		{"read_file", `{"path":".env"}`}, {"read_file", `{"path":"../../etc/passwd"}`}, {"search", `{"text":"topsecret"}`},
-		{"search", `{"text":".BTN"}`}, {"read_file", `{"path":"style.css"}`},
-		{"edit_file", `{"path":"style.css","old":"color: red","new":"color: blue"}`}, // occurs twice
-		{"read_file", `{"path":"package.json"}`}, {"edit_file", `{"path":"package.json","old":"{}","new":"{\"scripts\":{}}"}`},
+		{"search", `{"text":".BTN"}`}, {"read_file", `{"path":"style.css</arg_value>"}`},
+		{"replace_lines", `{"path":"style.css","first":"3","last":"9","text":"x"}`},
+		{"read_file", `{"path":"package.json"}`}, {"replace_lines", `{"path":"package.json","first":1,"last":1,"text":"{\"scripts\":{}}"}`},
 		{"create_file", `{"path":"../x.css","content":"x"}`}, {"create_file", `{"path":".env.js","content":"x"}`},
-		{"edit_file", `{"path":"style.css","old":"padding: 4px","new":"padding: 12px"}`},
+		{"replace_lines", `{"path":"style.css","first":3,"last":3,"text":"  padding: 12px;"}`},
+		{"insert_lines", `{"path":"style.css","after":"5","text":"i { color: blue }\n"}`},
+		{"read_file", `{"path":"index.html"}`}, {"replace_lines", `{"path":"index.html","first":1,"last":1,"text":"<button class=btn>Buy now< /button>"}`},
 		{"done", `{"summary":"The button has more space."}`},
 	})
 	var log []string
@@ -57,7 +59,7 @@ func TestSarvamAgent(t *testing.T) {
 		t.Fatal(got, err)
 	}
 	all := strings.Join(*seen, "\n===\n")
-	for _, want := range []string{"read this file before", "stay private", "not inside the project", "No results", "style.css:2: .btn", "occurs 2 times", "can run programs", "Changed."} {
+	for _, want := range []string{"read this file first", "stay private", "not inside the project", "No results", "style.css:2: .btn", "has 5 lines", "can run programs", "Changed."} {
 		if !strings.Contains(all, want) {
 			t.Error("no result with:", want)
 		}
@@ -66,10 +68,13 @@ func TestSarvamAgent(t *testing.T) {
 		t.Fatal("the model saw a secret")
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "style.css"))
-	if string(b) != "a { color: red }\n.btn {\n  padding: 12px;\n}\nb { color: red }\n" {
+	if string(b) != "a { color: red }\n.btn {\n  padding: 12px;\n}\nb { color: red }\ni { color: blue }\n" {
 		t.Fatal(string(b))
 	}
-	if log[len(log)-1] != "editing style.css" {
+	if b, _ := os.ReadFile(filepath.Join(dir, "index.html")); string(b) != "<button class=btn>Buy now</button>" {
+		t.Fatal(string(b))
+	}
+	if log[len(log)-1] != "editing index.html" {
 		t.Fatal(log)
 	}
 	api, _ = fake(t, [][2]string{{"done", `{"summary":"Nothing to do."}`}})
