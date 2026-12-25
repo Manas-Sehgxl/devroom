@@ -5,6 +5,7 @@ package files
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -28,8 +29,8 @@ var (
 	textX = []string{".html", ".htm", ".css", ".scss", ".sass", ".less", ".styl", ".pcss", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx",
 		".vue", ".svelte", ".astro", ".mdx", ".md", ".txt", ".json", ".jsonc", ".yaml", ".yml", ".toml", ".xml", ".svg", ".graphql", ".gql", ".py", ".rb", ".go", ".rs",
 		".java", ".kt", ".php", ".ex", ".exs", ".erb", ".hbs", ".ejs", ".pug", ".liquid", ".njk", ".twig", ".templ", ".csv", ".webmanifest"}
-	// A change in one of these can run a program on the next start or reload.
-	runs   = regexp.MustCompile(`(?i)(^|/)(package\.json|deno\.jsonc?|makefile|dockerfile|[^/]*\.config\.[cm]?[jt]s|[^/]*\.config\.json|tsconfig[^/]*\.json|middleware\.[jt]s|instrumentation\.[jt]s|conftest\.py|setup\.py|pyproject\.toml|cargo\.toml|build\.rs|gemfile|composer\.json|(docker-)?compose\.ya?ml)$`)
+	// A change in one of these can run a program on the next start or reload, or gives orders to a coding agent.
+	runs   = regexp.MustCompile(`(?i)(^|/)(package\.json|deno\.jsonc?|makefile|dockerfile|[^/]*\.config\.[cm]?[jt]s|[^/]*\.config\.json|tsconfig[^/]*\.json|middleware\.[jt]s|instrumentation\.[jt]s|conftest\.py|setup\.py|pyproject\.toml|cargo\.toml|build\.rs|gemfile|(gulp|grunt)file\.[cm]?[jt]s|(claude|agents|gemini)(\.local)?\.md|composer\.json|(docker-)?compose\.ya?ml)$`)
 	tokens = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk_[A-Za-z0-9_]{24,}|sk-[A-Za-z0-9_-]{24,}|sk_live_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abpr]-[A-Za-z0-9-]{20,}|glpat-[A-Za-z0-9_-]{20,})`)
 )
 
@@ -69,7 +70,7 @@ func Safe(rel string) bool {
 		!strings.ContainsAny(rel, "\\:*?\"<>|") && !strings.ContainsFunc(rel, func(r rune) bool { return r < 32 || r == 127 })
 }
 
-// Runs tells if a change in this file can run a program.
+// Runs tells if a change in this file can run a program or steer an agent.
 func Runs(rel string) bool { return runs.MatchString(rel) }
 
 // Secret tells if a file name looks like private data.
@@ -123,22 +124,58 @@ func List(root string) ([]string, error) {
 	return slices.DeleteFunc(all, func(s string) bool { return hidden[s] }), nil
 }
 
-// Ignored asks Git which paths .gitignore covers.
+// Ignored asks Git which paths .gitignore covers. If nobody can tell, all paths
+// that a .gitignore could cover count as ignored.
 func Ignored(root string, rels []string) map[string]bool {
 	out := map[string]bool{}
 	if len(rels) == 0 {
 		return out
 	}
+	if askGit(out, rels, "-C", root) {
+		return out
+	}
+	// The folder is not a repository, or Git does not trust it. The rules still count.
+	if empty, err := os.MkdirTemp("", "devroom-git-"); err == nil {
+		defer os.RemoveAll(empty)
+		if exec.Command("git", "init", "-q", "--bare", empty).Run() == nil && askGit(out, rels, "-C", root, "--git-dir="+empty, "--work-tree="+root) {
+			return out
+		}
+	}
+	rules := map[string]bool{}
+	for _, rel := range rels {
+		for d := path.Dir(rel); ; d = path.Dir(d) {
+			has, known := rules[d]
+			if !known {
+				_, err := os.Lstat(filepath.Join(root, filepath.FromSlash(d), ".gitignore"))
+				has = !errors.Is(err, fs.ErrNotExist)
+				rules[d] = has
+			}
+			if has {
+				out[rel] = true
+			}
+			if has || d == "." {
+				break
+			}
+		}
+	}
+	return out
+}
+
+func askGit(out map[string]bool, rels []string, where ...string) bool {
 	ctx, stop := context.WithTimeout(context.Background(), 10*time.Second)
 	defer stop()
-	c := exec.CommandContext(ctx, "git", "-C", root, "check-ignore", "--no-index", "-z", "--stdin")
+	c := exec.CommandContext(ctx, "git", append(where, "check-ignore", "--no-index", "-z", "--stdin")...)
 	c.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
 	c.Stdin = strings.NewReader(strings.Join(rels, "\x00") + "\x00")
-	b, _ := c.Output() // Status 1 means that no path is ignored.
+	b, err := c.Output()
+	var end *exec.ExitError
+	if err != nil && !(errors.As(err, &end) && end.ExitCode() == 1) { // Status 1 means that no path is ignored.
+		return false
+	}
 	for s := range strings.SplitSeq(string(b), "\x00") {
 		if s != "" {
 			out[s] = true
 		}
 	}
-	return out
+	return true
 }

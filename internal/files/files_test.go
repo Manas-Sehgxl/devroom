@@ -22,7 +22,7 @@ func TestPrivate(t *testing.T) {
 			t.Errorf("%q stays private: %s", s, why)
 		}
 	}
-	for _, s := range []string{"package.json", "a/vite.config.ts", "next.config.mjs", "Makefile"} {
+	for _, s := range []string{"package.json", "a/vite.config.ts", "next.config.mjs", "Makefile", "CLAUDE.md", "docs/AGENTS.md", "gulpfile.js"} {
 		if !Runs(s) {
 			t.Error("does not ask for", s)
 		}
@@ -57,12 +57,24 @@ func TestList(t *testing.T) {
 	os.WriteFile(filepath.Join(out, "o.ts"), []byte("outside"), 0o644)
 	os.Symlink(filepath.Join(out, "o.ts"), filepath.Join(dir, "link.ts"))
 	os.Symlink(out, filepath.Join(dir, "linkdir"))
-	if err := exec.Command("git", "init", "-q", dir).Run(); err != nil {
+	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
-	got, err := List(dir)
-	slices.Sort(got)
-	if err != nil || !slices.Equal(got, []string{"index.html", "src/a.ts"}) {
-		t.Fatal(got, err)
+	want := func(when string, all ...string) {
+		t.Helper()
+		got, err := List(dir)
+		slices.Sort(got)
+		if err != nil || !slices.Equal(got, all) {
+			t.Error(when, got, err)
+		}
 	}
+	want("not a repository", "index.html", "src/a.ts")
+	exec.Command("git", "init", "-q", dir).Run()
+	want("a repository", "index.html", "src/a.ts")
+	os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[broken"), 0o644)
+	want("a broken repository", "index.html", "src/a.ts")
+	t.Setenv("PATH", "")
+	want("no Git, but there are rules")
+	os.Remove(filepath.Join(dir, ".gitignore"))
+	want("no Git and no rules", "generated/g.ts", "index.html", "notes.txt", "src/a.ts")
 }

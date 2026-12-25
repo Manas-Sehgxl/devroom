@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ask } from "./store";
+import { ask, decide } from "./store";
 import type { FileItem, State } from "./types";
 
 const base = (p: string) => p.split("/").pop();
@@ -100,7 +100,7 @@ function File({ i, host }: { i: FileItem; host: boolean }) {
     return (
       <div className="card file">
         <p className="task">The host must allow your change to {base(i.path)}</p>
-        <p className="words">This file can run programs, so it does not go to others by itself.</p>
+        <p className="words">This file can run programs or steer an agent, so it does not go to others by itself.</p>
       </div>
     );
   if (i.state === "approve")
@@ -109,12 +109,12 @@ function File({ i, host }: { i: FileItem; host: boolean }) {
         <p className="task">
           {from} changed {base(i.path)}
         </p>
-        <p className="words">This file can run programs on your computer. Look at the change before you allow it.</p>
+        <p className="words">This file can run programs or steer your agent. Look at the change before you allow it.</p>
         <div className="acts">
           <button className="btn warm" onClick={() => ask("look", i.path)}>
             See the change
           </button>
-          <button className="btn quiet" onClick={() => ask("decide", i.path, "mine")}>
+          <button className="btn quiet" onClick={() => decide(i.path, "mine", i.seen)}>
             {host ? "Refuse" : "Keep mine"}
           </button>
         </div>
@@ -137,10 +137,10 @@ function File({ i, host }: { i: FileItem; host: boolean }) {
             Compare
           </button>
         )}
-        <button className="btn tint" onClick={() => ask("decide", i.path, "mine")}>
+        <button className="btn tint" onClick={() => decide(i.path, "mine", i.seen)}>
           Keep mine
         </button>
-        <button className="btn tint" onClick={() => ask("decide", i.path, "theirs")}>
+        <button className="btn tint" onClick={() => decide(i.path, "theirs", i.seen)}>
           {i.gone === "theirs" ? "Delete it" : "Take theirs"}
         </button>
       </div>

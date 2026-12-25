@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -72,6 +73,7 @@ type Item struct {
 	From  string `json:"from,omitempty"`
 	Hunks []Hunk `json:"hunks,omitempty"`
 	Gone  string `json:"gone,omitempty"` // mine or theirs, if one side deleted the file
+	Seen  string `json:"seen"`           // names the version that waits
 }
 
 type Status struct {
@@ -691,13 +693,20 @@ func (e *Engine) take(rel string, d *doc) {
 	e.note(rel, "the room")
 }
 
-// Decide ends the wait for one file. how is mine, theirs or text.
-func (e *Engine) Decide(rel, how, text string) error {
+// seen names the version that waits, so a decision cannot use another one.
+func (d *doc) seen() string { return fmt.Sprint(d.tv, "-", hash(d.theirs)) }
+
+// Decide ends the wait for one file. how is mine, theirs or text. seen comes
+// from the version that the person looked at.
+func (e *Engine) Decide(rel, how, text, seen string) error {
 	e.mu.Lock()
 	defer e.done()
 	d := e.docs[rel]
 	if d == nil || d.state == "" || d.state == Held {
 		return errors.New("this file does not need a decision now")
+	}
+	if seen != d.seen() {
+		return errors.New(rel + " changed again. Look at the new version first")
 	}
 	if e.Host { // The host only has changes to approve.
 		from, theirs, tv := d.from, d.theirs, d.tv
@@ -745,16 +754,15 @@ func (e *Engine) Decide(rel, how, text string) error {
 // DecideAll uses one side for all files that were different before the sync.
 func (e *Engine) DecideAll(how string) {
 	e.mu.Lock()
-	var all []string
+	all := map[string]string{}
 	for rel, d := range e.docs {
 		if d.state == Differs {
-			all = append(all, rel)
+			all[rel] = d.seen()
 		}
 	}
 	e.mu.Unlock()
-	slices.Sort(all)
-	for _, rel := range all {
-		e.Decide(rel, how, "")
+	for _, rel := range slices.Sorted(maps.Keys(all)) {
+		e.Decide(rel, how, "", all[rel])
 	}
 }
 
@@ -789,6 +797,7 @@ type Versions struct {
 	From   string  `json:"from"`
 	Draft  string  `json:"draft"` // merged as far as possible, with my lines in the conflicts
 	Hunks  []Hunk  `json:"hunks"`
+	Seen   string  `json:"seen"`
 }
 
 func (e *Engine) name(id string) string {
@@ -808,7 +817,7 @@ func (e *Engine) Look(rel string) (Versions, error) {
 	if d.tv == 0 && d.state == Differs {
 		return Versions{}, errors.New("the version of the room did not arrive yet")
 	}
-	v := Versions{Path: rel, State: d.state, Mine: d.disk, Theirs: d.theirs, From: e.name(d.from)}
+	v := Versions{Path: rel, State: d.state, Mine: d.disk, Theirs: d.theirs, From: e.name(d.from), Seen: d.seen()}
 	if d.disk != nil && d.theirs != nil {
 		base := ""
 		if d.base != nil {
@@ -851,7 +860,7 @@ func (e *Engine) Status() Status {
 		if d.state == "" {
 			continue
 		}
-		it := Item{Path: rel, State: d.state, From: e.name(d.from)}
+		it := Item{Path: rel, State: d.state, From: e.name(d.from), Seen: d.seen()}
 		if d.disk == nil {
 			it.Gone = "mine"
 		} else if d.theirs == nil && d.tv > 0 {

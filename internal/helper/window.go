@@ -115,6 +115,7 @@ type request struct {
 	ID    string     `json:"id"`
 	Value string     `json:"value"`
 	Text  string     `json:"text"`
+	Seen  string     `json:"seen"`
 	Do    *p.Message `json:"do"`
 }
 

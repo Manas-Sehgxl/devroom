@@ -434,6 +434,10 @@ func (h *Helper) claimed(id string) (t p.Thread, ok bool) {
 	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(30 * time.Millisecond) {
 		h.mu.Lock()
 		i := slices.IndexFunc(h.threads, func(x p.Thread) bool { return x.ID == id })
+		if i < 0 || h.threads[i].Task == nil {
+			h.mu.Unlock()
+			return t, false
+		}
 		t = h.threads[i]
 		k, me := *t.Task, h.me.ID
 		h.mu.Unlock()

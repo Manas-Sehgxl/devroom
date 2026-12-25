@@ -67,6 +67,8 @@ const raw = (m: object) => {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
 };
 export const ask = (type: string, id = "", value = "", text = "") => raw({ type, id, value, text });
+// seen names the version that the person looked at. The helper refuses the decision if there is a newer one.
+export const decide = (path: string, how: string, seen: string, text = "") => raw({ type: "decide", id: path, value: how, text, seen });
 // slow is a command that Sarvam answers after some seconds.
 export const slow = (type: string, id = "") => (set({ busy: type }), ask(type, id));
 export const ready = () => set({ busy: "" });

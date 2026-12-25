@@ -111,7 +111,7 @@ func (h *Helper) code(r request) (any, error) {
 	case "sync":
 		h.setSync(r.Value == "on")
 	case "decide":
-		return nil, h.sync.Decide(r.ID, r.Value, r.Text)
+		return nil, h.sync.Decide(r.ID, r.Value, r.Text, r.Seen)
 	case "decideAll":
 		if r.Value != "mine" && r.Value != "theirs" {
 			return nil, errBad

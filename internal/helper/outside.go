@@ -102,7 +102,7 @@ func (h *Helper) claimOutside(id, kind, name string) (string, error) {
 		return "", errors.New("this task does not exist. Use read_comments to see the IDs")
 	}
 	for old := range h.outside { // The room can end a task, for example after a lost connection.
-		if j := slices.IndexFunc(h.threads, func(t p.Thread) bool { return t.ID == old }); j < 0 || h.threads[j].Task.State != p.Working {
+		if j := slices.IndexFunc(h.threads, func(t p.Thread) bool { return t.ID == old }); j < 0 || h.threads[j].Task == nil || h.threads[j].Task.State != p.Working {
 			delete(h.outside, old)
 			delete(h.running, old)
 		}

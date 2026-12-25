@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ask, closeLook, slow, useStore } from "./store";
+import { ask, closeLook, decide as send, slow, useStore } from "./store";
 import type { Versions } from "./types";
 
 // Look compares my version of a file with the version of a teammate.
@@ -16,11 +16,17 @@ export function Look({ v }: { v: Versions }) {
   useEffect(() => {
     if (edit && area.current) area.current.scrollTop = Math.max(0, ((v.hunks?.[0]?.line ?? 1) - 4) * 21.6); // Show the conflict first.
   }, [edit, v]);
-  const still = state?.code?.items.some((i) => i.path === v.path);
+  const now = state?.code?.items.find((i) => i.path === v.path);
+  const still = !!now;
+  const newer = !!now && now.seen !== v.seen;
+  const [again, setAgain] = useState(false);
+  useEffect(() => {
+    if (newer && !edit) setAgain(true), ask("look", v.path); // My own text stays until I choose.
+  }, [newer, edit, v.path]);
   useEffect(() => {
     if (!still) closeLook();
   }, [still]);
-  const decide = (how: string) => ask("decide", v.path, how, how === "text" ? text : "");
+  const decide = (how: string) => send(v.path, how, v.seen, how === "text" ? text : "");
   const ok = v.state === "approve";
   const them = v.from || "The room";
   const hunks = v.hunks ?? [];
@@ -28,6 +34,16 @@ export function Look({ v }: { v: Versions }) {
   return (
     <dialog ref={ref} className="look" onClose={closeLook} aria-labelledby="lookt">
       <h2 id="lookt">{v.path}</h2>
+      {edit && newer ? (
+        <p className="again" role="status">
+          {them} changed this file again. Your text does not have that change.{" "}
+          <button className="btn" onClick={() => setEdit(false)}>
+            Show the new version
+          </button>
+        </p>
+      ) : (
+        again && !edit && <p className="again" role="status">{them} changed this file again. This is the new version.</p>
+      )}
       {edit && hint && <p className="fromsarvam">Sarvam wrote this from both versions. Read it before you use it.</p>}
       {edit ? (
         <textarea ref={area} aria-label="Merged file" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
@@ -54,7 +70,7 @@ export function Look({ v }: { v: Versions }) {
       <footer>
         {edit ? (
           <>
-            <button className="btn main" onClick={() => decide("text")}>
+            <button className="btn main" disabled={newer} onClick={() => decide("text")}>
               Use this text
             </button>
             <button className="btn" onClick={() => setEdit(false)}>
@@ -63,7 +79,7 @@ export function Look({ v }: { v: Versions }) {
           </>
         ) : (
           <>
-            <button className="btn main" onClick={() => decide("theirs")}>
+            <button className="btn main" disabled={newer} onClick={() => decide("theirs")}>
               {ok ? "Allow the change" : `Take ${v.from && v.from !== "the room" ? them + "'s" : "the room's"} version`}
             </button>
             <button className="btn" onClick={() => decide("mine")}>

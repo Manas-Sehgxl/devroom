@@ -22,10 +22,13 @@ The host's helper checks each command. A changed client gets no more rights. Cod
 
 **An invite is a key.** Anyone who has it can join, until you close the room. Set a password if you send it through a public channel.
 
+**If you remove a person**, Devroom refuses their identity. A person who still has the invite can make a new identity and join again. To keep them out, change the password, or close the room and start a new one.
+
 ## Your computer
 
 - The window needs a private token. It checks the `Host` and `Origin` of each request, so another web site cannot control it.
 - The app that you build is on another origin than the window. It cannot read the window or its token. The app *can* send wrong cursor positions, because the layer runs inside its page.
+- A cursor and a comment include the text of the element under them. All people in the room can see that text.
 - Paths from other people are checked. Devroom does not follow links out of the project.
 - Devroom never commits, pushes, resets or changes branches.
 
@@ -33,11 +36,13 @@ The host's helper checks each command. A changed client gets no more rights. Cod
 
 `.env` files, private keys, credential files, all files that start with a dot, `node_modules`, `.git`, lockfiles, build output, logs, binary files, files over 384 KB, all that `.gitignore` covers, and text that looks like a private key or a token.
 
+`.gitignore` also counts in a folder that is not a Git repository. If Git is not installed, Devroom shares nothing from a folder that has a `.gitignore`.
+
 This list cannot find each secret. Do not write secrets into source files.
 
-## Files that can run programs
+## Files that can run programs or steer an agent
 
-A teammate's change to `package.json`, `vite.config.js` and similar files waits for your approval. Other source files also run, in your app and your dev server. Give the edit role only to people you trust with that.
+A teammate's change to `package.json`, `vite.config.js`, `CLAUDE.md`, `AGENTS.md` and similar files waits for your approval. Your approval is only for the version that you looked at. Other source files also run, in your app and your dev server. Give the edit role only to people you trust with that.
 
 ## Agents
 

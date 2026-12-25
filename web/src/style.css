@@ -263,5 +263,6 @@ pre.theirs { background: #10283a; color: #bfe8ff; }
 .card.news .words { margin-top: 0; }
 .card.news .by { margin: 0 0 5px; color: #8cc8ff; }
 .fromsarvam { color: #ffb78d; }
+.again { color: #ffd75e; }
 .far { display: grid; gap: 9px; justify-items: start; }
 .far p { color: #f3cf63; }

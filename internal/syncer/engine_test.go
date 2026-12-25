@@ -3,9 +3,11 @@ package syncer
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -161,14 +163,14 @@ func TestMergeAndConflict(t *testing.T) {
 	if err != nil || len(v.Hunks) != 1 || v.Hunks[0].Theirs[0] != "host" {
 		t.Fatalf("%+v %v", v, err)
 	}
-	if err := e[1].Decide("a.css", "text", "ONE\ntwo\nhost and guest\nfour\nFIVE\n"); err != nil {
+	if err := decide(e[1], "a.css", "text", "ONE\ntwo\nhost and guest\nfour\nFIVE\n"); err != nil {
 		t.Fatal(err)
 	}
 	until(t, "the answer arrives", func() bool { return strings.Contains(load(e[0], "a.css"), "host and guest") })
 
 	both("ONE\ntwo\nh\nfour\nFIVE\n", "ONE\ntwo\ng\nfour\nFIVE\n")
 	until(t, "conflict", func() bool { return state(e[1], "a.css") == Conflict })
-	e[1].Decide("a.css", "theirs", "")
+	decide(e[1], "a.css", "theirs", "")
 	until(t, "their version", func() bool { return strings.Contains(load(e[1], "a.css"), "\nh\n") })
 	all, _ := Backups(e[1].Dir)
 	if !strings.Contains(*all[0].Text, "\ng\n") {
@@ -198,20 +200,46 @@ func TestFilesThatRunNeedApproval(t *testing.T) {
 	if load(e[0], "package.json") != "{}\n" {
 		t.Fatal("written without approval")
 	}
-	e[0].Decide("package.json", "mine", "")
+	decide(e[0], "package.json", "mine", "")
 	until(t, "the guest hears no", func() bool { return state(e[1], "package.json") == Conflict })
-	e[1].Decide("package.json", "theirs", "")
+	decide(e[1], "package.json", "theirs", "")
 	until(t, "back to the version of the room", func() bool { return load(e[1], "package.json") == "{}\n" })
 
 	save(t, e[1].Dir, "package.json", "{\"a\":1}\n")
 	until(t, "the host is asked again", func() bool { return state(e[0], "package.json") == Approve })
-	if err := e[0].Decide("package.json", "theirs", ""); err != nil {
+	if err := decide(e[0], "package.json", "theirs", ""); err != nil {
 		t.Fatal(err)
 	}
 	until(t, "approved", func() bool { return load(e[0], "package.json") == "{\"a\":1}\n" && state(e[1], "package.json") == "" })
 
 	save(t, e[0].Dir, "package.json", "{\"b\":2}\n") // From the host, the guest is asked.
 	until(t, "the guest is asked", func() bool { return state(e[1], "package.json") == Approve })
+}
+
+func TestApprovalIsForTheVersionThatWasSeen(t *testing.T) {
+	p := map[string]string{"package.json": "{}\n"}
+	_, e := start(t, p, p)
+	host := e[0]
+	host.mu.Lock()
+	from := slices.Collect(maps.Keys(host.peers))[0]
+	v := host.docs["package.json"].v
+	host.mu.Unlock()
+	push := func(text string) { // A changed client can send what it wants.
+		b, _ := json.Marshal(Message{Type: "push", Path: "package.json", V: v, Text: &text})
+		host.Receive(from, b)
+	}
+	push("{\"good\":1}\n")
+	look, err := host.Look("package.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	push("{\"evil\":1}\n")
+	if err := host.Decide("package.json", "theirs", "", look.Seen); err == nil || load(host, "package.json") != "{}\n" {
+		t.Fatal("approved a change that nobody saw", err)
+	}
+	if look, _ = host.Look("package.json"); *look.Theirs != "{\"evil\":1}\n" || host.Decide("package.json", "theirs", "", look.Seen) != nil {
+		t.Fatal("the new version cannot be approved")
+	}
 }
 
 func TestSecretsStayHere(t *testing.T) {
@@ -322,4 +350,15 @@ func TestRandomEditsConverge(t *testing.T) {
 		a := load(e[0], "a.js")
 		return a == load(e[1], "a.js") && a == load(e[2], "a.js") && strings.Count(a, "[") == 36
 	})
+}
+
+// decide looks at the version that waits, and then decides, like a person does.
+func decide(e *Engine, rel, how, text string) error {
+	seen := ""
+	for _, i := range e.Status().Items {
+		if i.Path == rel {
+			seen = i.Seen
+		}
+	}
+	return e.Decide(rel, how, text, seen)
 }
