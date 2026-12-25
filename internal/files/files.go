@@ -128,19 +128,11 @@ func List(root string) ([]string, error) {
 // that a .gitignore could cover count as ignored.
 func Ignored(root string, rels []string) map[string]bool {
 	out := map[string]bool{}
-	if len(rels) == 0 {
-		return out
-	}
-	if askGit(out, rels, "-C", root) {
+	if len(rels) == 0 || (inRepository(root) && askGit(out, rels, "-C", root)) {
 		return out
 	}
 	// The folder is not a repository, or Git does not trust it. The rules still count.
-	if empty, err := os.MkdirTemp("", "devroom-git-"); err == nil {
-		defer os.RemoveAll(empty)
-		if exec.Command("git", "init", "-q", "--bare", empty).Run() == nil && askGit(out, rels, "-C", root, "--git-dir="+empty, "--work-tree="+root) {
-			return out
-		}
-	}
+	var maybe []string
 	rules := map[string]bool{}
 	for _, rel := range rels {
 		for d := path.Dir(rel); ; d = path.Dir(d) {
@@ -151,14 +143,49 @@ func Ignored(root string, rels []string) map[string]bool {
 				rules[d] = has
 			}
 			if has {
-				out[rel] = true
+				maybe = append(maybe, rel)
 			}
 			if has || d == "." {
 				break
 			}
 		}
 	}
+	if len(maybe) == 0 {
+		return out
+	}
+	if empty, err := emptyRepository(); err == nil {
+		defer os.RemoveAll(empty)
+		if askGit(out, maybe, "-C", root, "--git-dir="+empty, "--work-tree="+root) {
+			return out
+		}
+	}
+	for _, rel := range maybe {
+		out[rel] = true
+	}
 	return out
+}
+
+func inRepository(dir string) bool {
+	for {
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+			return true
+		}
+		up := filepath.Dir(dir)
+		if up == dir {
+			return false
+		}
+		dir = up
+	}
+}
+
+// emptyRepository makes the least that Git accepts, so that it reads the rules of any folder.
+func emptyRepository() (string, error) {
+	dir, err := os.MkdirTemp("", "devroom-git-")
+	if err != nil {
+		return "", err
+	}
+	return dir, errors.Join(os.Mkdir(filepath.Join(dir, "objects"), 0o700), os.Mkdir(filepath.Join(dir, "refs"), 0o700),
+		os.WriteFile(filepath.Join(dir, "HEAD"), []byte("ref: refs/heads/main\n"), 0o600))
 }
 
 func askGit(out map[string]bool, rels []string, where ...string) bool {

@@ -302,9 +302,21 @@ func (e *Engine) Scan() {
 		}
 	}
 	for _, x := range all {
+		e.settled(e.docs[x.rel])
 		e.share(x.rel)
 	}
 	e.done()
+}
+
+// settled ends the wait for a decision if my file became the same as the version that waits.
+func (e *Engine) settled(d *doc) {
+	if d.state == "" || d.state == Held || (d.state == Differs && d.tv == 0) || !same(d.disk, d.theirs) {
+		return
+	}
+	if !e.Host { // The host gives its own file a new version.
+		d.v, d.base = d.tv, d.theirs
+	}
+	d.state, d.theirs = "", nil
 }
 
 // share sends my version of a file, if it is different from the room's version.

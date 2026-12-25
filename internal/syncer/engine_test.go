@@ -216,6 +216,20 @@ func TestFilesThatRunNeedApproval(t *testing.T) {
 	until(t, "the guest is asked", func() bool { return state(e[1], "package.json") == Approve })
 }
 
+func TestSameChangeOnBothSidesNeedsNoDecision(t *testing.T) {
+	p := map[string]string{"a.js": "1\n"}
+	_, e := start(t, p, p)
+	for _, from := range []int{0, 1} { // For example, next dev writes AGENTS.md in each copy.
+		file := []string{"AGENTS.md", "docs/AGENTS.md"}[from]
+		save(t, e[from].Dir, file, "rules\n")
+		until(t, "the other person is asked", func() bool { return state(e[1-from], file) == Approve })
+		save(t, e[1-from].Dir, file, "rules\n")
+		until(t, "nobody is asked", func() bool { return state(e[0], file) == "" && state(e[1], file) == "" })
+	}
+	save(t, e[1].Dir, "a.js", "2\n")
+	until(t, "sync still works", func() bool { return load(e[0], "a.js") == "2\n" })
+}
+
 func TestApprovalIsForTheVersionThatWasSeen(t *testing.T) {
 	p := map[string]string{"package.json": "{}\n"}
 	_, e := start(t, p, p)
