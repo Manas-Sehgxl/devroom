@@ -27,6 +27,7 @@ The host's helper checks each command. A changed client gets no more rights. Cod
 ## Your computer
 
 - The window needs a private token. It checks the `Host` and `Origin` of each request, so another web site cannot control it.
+- The window can show and save only the project files that Devroom can share. Secret files, ignored files, and links that lead out of the project are not in it. The start screen can list the folders of your user, to let you choose a project.
 - The app that you build is on another origin than the window. It cannot read the window or its token. The app *can* send wrong cursor positions, because the layer runs inside its page.
 - A cursor and a comment include the text of the element under them. All people in the room can see that text.
 - Paths from other people are checked. Devroom does not follow links out of the project.

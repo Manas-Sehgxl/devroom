@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+          cache: false
       - run: go test ./...
       - run: sudo apt-get update -q && sudo apt-get install -yq nsis
       - name: Build
