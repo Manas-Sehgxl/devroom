@@ -227,7 +227,9 @@ func brief(t *p.Target) string {
 
 func role(tag string) string {
 	switch tag {
-	case "a", "button":
+	case "button":
+		return "button"
+	case "a": // It often looks like a button.
 		return "button or link"
 	case "h1", "h2", "h3", "h4":
 		return "heading"

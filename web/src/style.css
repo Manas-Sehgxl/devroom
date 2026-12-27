@@ -62,15 +62,13 @@ option { background: #17242a; color: var(--text); }
 .sep { width: 1px; height: 32px; background: #26363d; flex: none; }
 .who { display: flex; align-items: center; gap: 22px; min-width: 0; }
 .slot { position: relative; }
-.pp { display: flex; gap: 10px; align-items: center; line-height: 1.2; min-width: 0; }
+.pp { border-radius: 10px; display: flex; gap: 10px; align-items: center; line-height: 1.2; min-width: 0; }
 .pp b, .pp small { display: block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp small { margin-top: 2px; }
 .av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #0a1114; flex: none; }
 .av.sq { border-radius: 10px; font-size: 13px; }
 .av.sm { width: 26px; height: 26px; font-size: 12.5px; }
-.stack { display: flex; }
-.stack > span + span { margin-left: -9px; }
-.stack .av { box-shadow: 0 0 0 2.5px var(--ground); }
+.stack { display: flex; gap: 4px; }
 .busy .av { animation: pulse 1.6s var(--out) infinite alternate; }
 @keyframes pulse { to { opacity: 0.6; } }
 .off { color: #f3cf63; font-size: 14px; white-space: nowrap; }
@@ -204,18 +202,29 @@ kbd { font: 600 13px var(--body); background: var(--lift); border: 1px solid var
 @media (max-width: 900px) {
   body { overflow: auto; }
   .room { height: auto; grid-template: auto auto 72vh auto / minmax(0, 1fr); }
-  .rail { grid-row: auto; padding: 16px 14px 4px; }
+  .rail { grid-row: auto; flex-flow: row wrap; align-items: center; gap: 8px; padding: 12px 14px 4px; }
   .rail h3 { display: none; }
-  .self { margin: 0; }
-  .pop.wide.up { bottom: auto; top: 100%; }
-  .logo { padding-bottom: 12px; }
-  .rail ul { display: flex; overflow-x: auto; }
+  .logo { padding: 0 6px; }
+  .self { order: 3; margin: 0; padding: 0; }
+  .self .pp { padding: 5px 8px; }
+  .pop.wide.up { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; }
+  .rail ul { order: 1; flex: 1; display: flex; gap: 4px; overflow-x: auto; }
   .rail li { flex: none; }
-  .nw { margin-top: 6px; }
+  .rm { margin: 0; }
+  .nw { order: 2; margin: 0; padding: 10px 16px; }
+  .nwf { order: 4; width: 100%; margin: 0; }
   .top { grid-column: auto; padding: 14px; flex-wrap: wrap; gap: 12px; }
   .stage { margin: 0 10px 18px; }
   .board { padding: 0 14px 30px; }
   .pop.wide { width: min(400px, calc(100vw - 28px)); }
+}
+@media (max-width: 560px) {
+  .self { order: 0; margin-left: auto; }
+  .rail ul { flex-basis: 55%; }
+  .say { gap: 6px; }
+  .pick:not(.on) { font-size: 0; gap: 0; padding: 9px; }
+  .top .sep { display: none; }
+  .who { order: 1; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
@@ -242,7 +251,7 @@ kbd { font: 600 13px var(--body); background: var(--lift); border: 1px solid var
 .paths span small { display: block; }
 .paths.tall { max-height: 320px; overflow-y: auto; }
 .pop .acts { margin: 0; }
-.peek { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 11px; }
+.peek { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-top: 11px; }
 .peek code { background: rgb(0 0 0 / 0.35); border-radius: 8px; padding: 7px 9px; white-space: pre; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: #ffe9b0; }
 .peek code + code { color: #bfe8ff; }
 .look { margin: auto; width: min(1040px, calc(100vw - 48px)); max-height: calc(100vh - 80px); border: 1px solid var(--edge); border-radius: 18px; background: var(--panel); color: var(--text); padding: 22px 24px; box-shadow: 0 40px 90px -20px #000; }
@@ -280,4 +289,4 @@ pre.theirs { background: #10283a; color: #bfe8ff; }
 .brief input[type="checkbox"] { width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--orange); }
 .brief textarea { height: auto; field-sizing: content; width: 100%; font: 600 16px/1.45 var(--body); white-space: pre-wrap; background: none; border: 0; padding: 0; outline-offset: 4px; }
 .brief .chip { font-size: 13.5px; padding: 3px 5px 3px 10px; max-width: 100%; }
-.brief .chip button { padding: 0 6px; }
+.brief .chip button { padding: 4px; }

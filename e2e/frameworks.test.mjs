@@ -42,7 +42,7 @@ for (const [n, c] of cases.entries())
       if (c.name === "nextjs") {
         await A.app.getByText("About these notes").click();
         await until("the page name in the window", async () => (await A.page.locator(".page").innerText()) === "/about", 20000);
-        await A.app.getByText("About", { exact: true }).waitFor();
+        await A.app.getByRole("heading", { name: "About", exact: true }).waitFor();
       }
       assert.deepEqual(w.problems, []);
     } finally {

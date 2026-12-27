@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { act, brief, toast } from "./store";
 import type { Target } from "./types";
@@ -52,7 +53,7 @@ export function Brief({ file, places, close }: { file: File; places: () => Promi
                   <span className="chip">
                     <span>{i.target.text || i.target.tag}</span>
                     <button type="button" aria-label={`Remove the element of request ${k + 1}`} onClick={() => change(k, { target: undefined })}>
-                      ×
+                      <X size={14} />
                     </button>
                   </span>
                 ) : (

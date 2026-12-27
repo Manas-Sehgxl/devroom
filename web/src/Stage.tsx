@@ -11,6 +11,7 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
   const { cursors } = useStore();
   const frame = useRef<HTMLIFrameElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const gone = useRef(0);
   const [page, setPage] = useState("/");
   const [live, setLive] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -96,7 +97,9 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
           setOpen(m.id);
           break;
         case "missing":
-          setMissing(m.ids);
+          clearTimeout(gone.current);
+          if (!m.ids.length) setMissing([]);
+          else gone.current = setTimeout(() => setMissing(m.ids), 1500); // While the page loads, all elements are missing.
           break;
         case "outline":
           outline.current?.(Array.isArray(m.targets) ? m.targets : []);
@@ -178,7 +181,7 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
               </button>
             </span>
           ) : (
-            <button type="button" className={picking ? "pick on" : "pick"} aria-pressed={picking} disabled={!live} title="Point at an element (C)" onClick={() => setPicking(!picking)}>
+            <button type="button" aria-label={picking ? "Click an element" : "Point"} className={picking ? "pick on" : "pick"} aria-pressed={picking} disabled={!live} title="Point at an element (C)" onClick={() => setPicking(!picking)}>
               <MousePointerClick size={19} />
               {picking ? "Click an element" : "Point"}
             </button>
@@ -188,7 +191,7 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
             aria-label={mode === "chat" ? "Cursor chat" : "Comment"}
             maxLength={1000}
             value={text}
-            placeholder={mode === "chat" ? "Say something next to your cursor" : target ? "What should change here?" : "Say what to change, the way you normally talk"}
+            placeholder={mode === "chat" ? "Say something next to your cursor" : target ? "What should change here?" : "What should change?"}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key !== "Escape") return;

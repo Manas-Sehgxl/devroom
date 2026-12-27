@@ -28,7 +28,7 @@ export function Rail({ s }: { s: State }) {
   const start = (d: string) => {
     setBusy(d);
     ask("open", "", d);
-    toast("Opening the room in a new tab…");
+    toast("Opening the room…");
     setTimeout(() => setBusy(""), 5000);
   };
   return (

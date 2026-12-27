@@ -27,6 +27,7 @@ export function Top({ s, linked }: { s: State; linked: boolean }) {
   const all = s.agents ?? [];
   const agents = all.filter((a) => a.state !== "idle"); // Idle agents need less space.
   const idle = all.filter((a) => a.state === "idle").sort((a, b) => Number(b.owner === s.me.id) - Number(a.owner === s.me.id));
+  const kinds = idle.filter((a, i) => idle.findIndex((b) => b.kind === a.kind) === i); // One picture for each kind.
   return (
     <header className="top">
       <h1>{s.room || "Joining…"}</h1>
@@ -88,8 +89,8 @@ export function Top({ s, linked }: { s: State; linked: boolean }) {
         {idle.length > 0 && (
           <div className="pp idle">
             <span className="stack">
-              {idle.slice(0, 5).map((a) => (
-                <span key={a.id} title={`${a.name}, with ${people.find((p) => p.id === a.owner)?.name ?? ""}`}>
+              {kinds.map((a) => (
+                <span key={a.id} title={`${a.name}, with ${idle.filter((b) => b.kind === a.kind).map((b) => people.find((p) => p.id === b.owner)?.name ?? "").join(" and ")}`}>
                   <Avatar agent name={a.name} color={colorOf(a.kind)} />
                 </span>
               ))}

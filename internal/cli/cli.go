@@ -17,6 +17,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -352,11 +353,28 @@ func browse(u string, no bool) {
 	case "windows":
 		c = exec.Command("rundll32", "url.dll,FileProtocolHandler", u)
 	default:
-		c = exec.Command("xdg-open", u)
+		if c = appWindow(u); c == nil {
+			c = exec.Command("xdg-open", u)
+		}
 	}
 	if c.Start() == nil {
 		go c.Wait()
 	}
+}
+
+// appWindow opens the room in its own window, without tabs, if the default
+// browser on Linux can do that. If not, it returns nil.
+func appWindow(u string) *exec.Cmd {
+	b, _ := exec.Command("xdg-settings", "get", "default-web-browser").Output()
+	name, ok := strings.CutSuffix(strings.TrimSpace(string(b)), ".desktop")
+	if !ok || !slices.Contains([]string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser", "microsoft-edge"}, name) {
+		return nil
+	}
+	path, err := exec.LookPath(name)
+	if err != nil {
+		return nil
+	}
+	return exec.Command(path, "--app="+u)
 }
 
 func status() {

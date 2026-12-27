@@ -100,9 +100,14 @@ func (c *Client) send(ctx context.Context, path, kind string, body []byte, out a
 	return c.do(q, out)
 }
 
+var errSlow = errors.New("Sarvam took too long to answer")
+
 func (c *Client) do(q *http.Request, out any) error {
 	q.Header.Set("api-subscription-key", c.Key)
 	res, err := http.DefaultClient.Do(q)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errSlow
+	}
 	if err != nil {
 		return errors.New("cannot reach Sarvam")
 	}
@@ -110,5 +115,9 @@ func (c *Client) do(q *http.Request, out any) error {
 	if res.StatusCode/100 != 2 {
 		return statusError(res.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(out)
+	err = json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(out)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errSlow
+	}
+	return err
 }
