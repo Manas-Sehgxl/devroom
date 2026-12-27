@@ -3,9 +3,12 @@ import type { Person, Saved, State, Target, Versions } from "./types";
 
 export type Live = { person: Person; target?: Target; text?: string; at: number };
 type Toast = { id: number; text: string; bad: boolean };
-type Store = { state: State | null; link: "connecting" | "on" | "off" | "denied"; cursors: Record<string, Live>; toasts: Toast[]; look: Versions | null; saved: Saved[] | null; hint: { path: string; text: string } | null; busy: string };
+export type FileTab = { kind: "file"; id: string; path: string; text?: string; sent?: string; gone?: boolean; dirty?: boolean; n: number };
+export type ChangeTab = { kind: "change"; id: string; thread: string; files: { path: string; before: string | null; after: string | null }[] };
+export type Tab = FileTab | ChangeTab;
+type Store = { tabs: Tab[]; tab: string; tree: string[] | null; editor: string; state: State | null; link: "connecting" | "on" | "off" | "denied"; cursors: Record<string, Live>; toasts: Toast[]; look: Versions | null; saved: Saved[] | null; hint: { path: string; text: string } | null; busy: string };
 
-let store: Store = { state: null, link: "connecting", cursors: {}, toasts: [], look: null, saved: null, hint: null, busy: "" };
+let store: Store = { tabs: [], tab: "app", tree: null, editor: "", state: null, link: "connecting", cursors: {}, toasts: [], look: null, saved: null, hint: null, busy: "" };
 const listeners = new Set<() => void>();
 export const get = () => store;
 const set = (s: Partial<Store>) => {
@@ -42,16 +45,22 @@ export function connect() {
       wait = 500;
       const here = new Set((m.people ?? []).map((p: Person) => p.id));
       const cursors = Object.fromEntries(Object.entries(store.cursors).filter(([id]) => here.has(id)));
+      if (store.link !== "on") refresh();
       set({ state: m, link: "on", cursors, busy: store.busy === "catchUp" && m.summary ? "" : store.busy });
     } else if (m.type === "cursor") {
       set({ cursors: { ...store.cursors, [m.person.id]: { person: m.person, target: m.target ?? undefined, text: m.text || undefined, at: Date.now() } } });
     } else if (m.type === "toast") {
       if (m.for === store.busy) set({ busy: "" });
+      if (m.for === "file" && store.tabs.some((t) => t.id === "f:" + m.id && t.kind === "file" && t.text === undefined)) closeTab("f:" + m.id);
       toast(m.text, m.bad);
     } else if (m.type === "suggestion") set({ hint: { path: m.path, text: m.text }, busy: "" });
     else if (m.type === "audio") read(m.data);
     else if (m.type === "versions") set({ look: m.versions, hint: null });
     else if (m.type === "backups") set({ saved: m.items });
+    else if (m.type === "tree") set({ tree: m.items, editor: m.editor ?? "" });
+    else if (m.type === "disk") clearTimeout(soon), (soon = setTimeout(refresh, 200));
+    else if (m.type === "file") put("f:" + m.path, (t) => (m.gone ? { ...t, gone: true, text: (t as FileTab).text ?? "" } : { ...t, gone: false, text: m.text, sent: m.sent, n: (t as FileTab).n + 1 }) as Tab);
+    else if (m.type === "changes") show({ kind: "change", id: "c:" + m.id, thread: m.id, files: m.files });
     else if (m.type === "reload") listenersReload.forEach((f) => f());
   };
   ws.onclose = (e) => {
@@ -96,5 +105,31 @@ export async function brief(file: File, places: string[], stop: AbortSignal) {
   if (!r.ok) throw new Error(m.error);
   return m.points as Point[];
 }
+
+// Tabs: the app is always there. Files and changes come after it.
+let soon = 0;
+const put = (id: string, f: (t: Tab) => Tab) => set({ tabs: store.tabs.map((t) => (t.id === id ? f(t) : t)) });
+const show = (t: Tab) => set({ tabs: store.tabs.some((x) => x.id === t.id) ? store.tabs.map((x) => (x.id === t.id && t.kind === "change" ? t : x)) : [...store.tabs, t], tab: t.id });
+export const showTab = (id: string) => set({ tab: id });
+export const openFile = (path: string) => (show({ kind: "file", id: "f:" + path, path, n: 0 }), ask("file", path));
+export const openChange = (id: string) => ask("changes", id);
+export const saveFile = (path: string, base: string, text: string) => raw({ type: "save", id: path, base, text });
+export const setDirty = (id: string, dirty: boolean) => {
+  if (store.tabs.some((t) => t.id === id && t.kind === "file" && !!t.dirty !== dirty)) put(id, (t) => ({ ...t, dirty }) as Tab);
+};
+export function closeTab(id: string) {
+  const i = store.tabs.findIndex((t) => t.id === id);
+  const tabs = store.tabs.filter((t) => t.id !== id);
+  set({ tabs, tab: store.tab === id ? (tabs[Math.min(i, tabs.length - 1)]?.id ?? "app") : store.tab });
+}
+// refresh reads the file list and the open files again.
+function refresh() {
+  ask("tree");
+  for (const t of store.tabs) if (t.kind === "file") ask("file", t.path);
+}
+addEventListener("beforeunload", (e) => {
+  if (store.tabs.some((t) => t.kind === "file" && t.dirty)) e.preventDefault();
+});
+
 export const closeLook = () => set({ look: null });
 export const act = (m: { type: string; id?: string; text?: string; role?: string; off?: boolean; target?: Target }) => raw({ type: "do", do: m });

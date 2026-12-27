@@ -130,11 +130,33 @@ test("an agent in the terminal takes a task through MCP", async () => {
   swap(pa, "style.css", "--line: #22323a", "--line: #223240"); // Another person changes the same file after the agent.
   await until("the later change arrives", () => read(pb, "style.css").includes("#223240"));
   await B.page.locator(".row").click();
-  await B.page.getByRole("button", { name: "Undo the change" }).click();
+  await B.page.getByRole("button", { name: "See the change" }).click();
+  await B.page.locator(".diffs .cm-deletedChunk", { hasText: "rgb(120, 20, 20)" }).waitFor();
+  await B.page.locator(".board").getByRole("button", { name: "Undo the change" }).click();
   await until("undo reaches the host", () => read(pa, "style.css").includes("rgb(120, 20, 20)"));
   assert.ok(read(pa, "style.css").includes("#223240"), "undo must keep the later change");
   await until("it is a task again", () => A.page.locator(".card.ask", { hasText: "Make this red" }).count());
   mcp.stdin.end();
+});
+
+test("the change of an agent is visible, and a saved file keeps the lines of others", async () => {
+  await A.page.locator(".node", { hasText: "style.css" }).click();
+  const code = A.page.locator(".codeview:not([hidden]) .cm-content");
+  await code.waitFor();
+  await A.page.keyboard.press("Control+Home");
+  await A.page.keyboard.type("/* c */\n"); // C is also the key to point at an element.
+  writeFileSync(join(pb, "style.css"), read(pb, "style.css") + "/* from Karthik */\n");
+  await until("the change of Karthik arrives", () => read(pa, "style.css").includes("from Karthik"));
+  await A.page.keyboard.press("Control+s");
+  await until("both changes are saved", () => read(pa, "style.css").startsWith("/* c */") && read(pa, "style.css").includes("from Karthik"));
+  await until("the saved file reaches Karthik", () => read(pb, "style.css").startsWith("/* c */"));
+  await until("the tab has no unsaved text", async () => !(await A.page.locator(".x.dirty").count()));
+  await A.page.keyboard.press("Control+p");
+  await A.page.keyboard.type("index");
+  await A.page.keyboard.press("Enter");
+  await A.page.locator(".tab.on", { hasText: "index.html" }).waitFor();
+  await A.page.getByRole("button", { name: "Close index.html" }).click();
+  await A.page.getByRole("tab", { name: "App" }).click();
 });
 
 test("secrets stay on the computer", async () => {

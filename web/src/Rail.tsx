@@ -1,4 +1,6 @@
+import { Files, Search, SquareKanban } from "lucide-react";
 import { useState } from "react";
+import { Tree } from "./Tree";
 import type { RoomEntry, State } from "./types";
 import { ask, toast } from "./store";
 import { Avatar, useAway } from "./ui";
@@ -32,9 +34,8 @@ export function Rail({ s }: { s: State }) {
     setTimeout(() => setBusy(""), 5000);
   };
   return (
-    <nav className="rail" aria-label="Rooms">
-      <h2 className="logo">Devroom</h2>
-      <h3>Your rooms</h3>
+    <nav className="rail" aria-label="Rooms and files">
+      <h3>Rooms</h3>
       <ul>
         {s.rooms.map((r) => {
           const body = (
@@ -90,8 +91,28 @@ export function Rail({ s }: { s: State }) {
           New room
         </button>
       )}
-      <Self s={s} />
+      <Tree s={s} />
     </nav>
+  );
+}
+
+// Bar switches the parts of the window on and off.
+export function Bar({ s, side, board, setSide, setBoard, find }: { s: State; side: boolean; board: boolean; setSide: (on: boolean) => void; setBoard: (on: boolean) => void; find: () => void }) {
+  const waiting = (s.threads ?? []).filter((t) => t.task?.state === "waiting" && t.task.kind === "task" && !t.resolved).length;
+  return (
+    <div className="bar">
+      <button aria-pressed={side} aria-label="Rooms and files" title="Rooms and files (Ctrl+B)" onClick={() => setSide(!side)}>
+        <Files size={21} strokeWidth={1.7} />
+      </button>
+      <button aria-label="Go to a file or command" title="Go to a file or command (Ctrl+P)" onClick={find}>
+        <Search size={21} strokeWidth={1.7} />
+      </button>
+      <button aria-pressed={board} aria-label="Tasks" title="Tasks (Ctrl+J)" onClick={() => setBoard(!board)}>
+        <SquareKanban size={21} strokeWidth={1.7} />
+        {!board && waiting > 0 && <em>{waiting}</em>}
+      </button>
+      <Self s={s} />
+    </div>
   );
 }
 
@@ -101,12 +122,8 @@ function Self({ s }: { s: State }) {
   const ref = useAway<HTMLDivElement>(open, () => setOpen(false));
   return (
     <div className="self" ref={ref}>
-      <button className="pp" aria-expanded={open} onClick={() => (setOpen(!open), setName(s.me.name))}>
+      <button className="pp" aria-expanded={open} aria-label="Your settings" title={`${s.me.name}: your settings`} onClick={() => (setOpen(!open), setName(s.me.name))}>
         <Avatar name={s.me.name} color={s.me.color} />
-        <span>
-          <b>{s.me.name}</b>
-          <small>{s.languages[s.me.lang]}</small>
-        </span>
       </button>
       {open && (
         <div className="pop wide up">

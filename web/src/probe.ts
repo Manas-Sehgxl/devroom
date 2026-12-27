@@ -194,6 +194,7 @@ function start() {
     "keydown",
     (e) => {
       const t = e.composedPath()[0] as HTMLElement;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === "p") return e.preventDefault(), tell({ type: "key", key: "palette" });
       if (e.ctrlKey || e.metaKey || e.altKey || t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName ?? "")) return;
       if (e.key === "/" || e.key === "c" || (e.key === "Escape" && scene.picking)) {
         e.preventDefault();

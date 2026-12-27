@@ -1,7 +1,7 @@
 import { ChevronDown, CornerDownLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Files } from "./Files";
-import { act, ask, slow, useStore } from "./store";
+import { act, ask, openChange, slow, useStore } from "./store";
 import type { Note, State, Thread } from "./types";
 import { Avatar, colorOf, useAway } from "./ui";
 
@@ -223,6 +223,11 @@ function Card({ s, t, open, setOpen, lost }: { s: State; t: Thread; open: boolea
           {!isTask && k.state !== "reading" && k.state !== "done" && mayEdit && open && !t.resolved && (
             <button className="btn tint" onClick={() => act({ type: "edit", id: t.id, text: k.sarvam && k.text ? k.text : n.text })}>
               Make it a task
+            </button>
+          )}
+          {s.undo[t.id] && k.state !== "working" && (
+            <button className="btn sky" onClick={() => openChange(t.id)}>
+              See the change
             </button>
           )}
           {s.undo[t.id] && k.state !== "working" && (

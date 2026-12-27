@@ -98,3 +98,31 @@ func TestStaticAppHidesPrivateFiles(t *testing.T) {
 		t.Error(r.Status)
 	}
 }
+
+func TestEditorKeepsNewerLinesAndSecrets(t *testing.T) {
+	h := fresh(t)
+	dir := h.Project.Dir
+	os.WriteFile(dir+"/.gitignore", []byte("local.txt\n"), 0o644)
+	os.WriteFile(dir+"/local.txt", []byte("mine"), 0o644)
+	for _, bad := range []string{".env", "link.txt", "../x.txt", "local.txt", "/etc/hosts", "node_modules/a.js"} {
+		if r, err := h.readFile(bad); err == nil && r.(map[string]any)["gone"] == nil {
+			t.Fatal(bad, "is visible")
+		}
+		if _, err := h.saveFile(bad, "", "x"); err == nil {
+			t.Fatal(bad, "can be written")
+		}
+	}
+	base := "a\nb\nc\nd\ne\n"
+	os.WriteFile(dir+"/a.txt", []byte("a\nb\nc\nd\nnew\n"), 0o640) // A teammate changed the last line.
+	r, err := h.saveFile("a.txt", base, "mine\nb\nc\nd\ne\n")
+	if err != nil || r.(map[string]any)["text"] != "mine\nb\nc\nd\nnew\n" {
+		t.Fatal(r, err)
+	}
+	if _, err := h.saveFile("a.txt", base, "a\nb\nc\nd\nother\n"); err == nil {
+		t.Fatal("a conflict was saved")
+	}
+	b, _ := os.ReadFile(dir + "/a.txt")
+	if string(b) != "mine\nb\nc\nd\nnew\n" {
+		t.Fatal(string(b))
+	}
+}

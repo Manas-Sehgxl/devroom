@@ -120,6 +120,7 @@ type request struct {
 	Value string     `json:"value"`
 	Text  string     `json:"text"`
 	Seen  string     `json:"seen"`
+	Base  string     `json:"base"`
 	Do    *p.Message `json:"do"`
 }
 
@@ -146,7 +147,7 @@ func (w *window) socket(rw http.ResponseWriter, q *http.Request) {
 		ws.Close(4001, "wrong token")
 		return
 	}
-	ws.SetReadLimit(1 << 20) // Text of a merged file.
+	ws.SetReadLimit(4 << 20) // A saved file, with the text that it started from.
 	out := make(chan []byte, 256)
 	w.mu.Lock()
 	w.tabs[out] = true
@@ -174,7 +175,7 @@ func (w *window) socket(rw http.ResponseWriter, q *http.Request) {
 		do := func() {
 			answer, err := w.handle(r)
 			if err != nil {
-				answer = map[string]any{"type": "toast", "text": err.Error(), "bad": true, "for": r.Type}
+				answer = map[string]any{"type": "toast", "text": err.Error(), "bad": true, "for": r.Type, "id": r.ID}
 			}
 			if answer == nil {
 				return
@@ -326,6 +327,16 @@ func (w *window) handle(r request) (any, error) {
 		w.changed()
 	case "sync", "decide", "decideAll", "resume", "look", "suggest", "backups", "restore":
 		return h.code(r)
+	case "tree":
+		return h.tree()
+	case "file":
+		return h.readFile(r.ID)
+	case "save":
+		return h.saveFile(r.ID, r.Base, r.Text)
+	case "changes":
+		return h.changes(r.ID)
+	case "editor":
+		return nil, h.openEditor(r.ID)
 	case "open":
 		return nil, h.openRoom(r.Value)
 	default:

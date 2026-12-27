@@ -2,7 +2,6 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import type { Person, Role, State } from "./types";
 import { act, ask, toast, useStore } from "./store";
-import { CodeStatus } from "./CodeStatus";
 import { Avatar, colorOf, useAway } from "./ui";
 
 const can: Record<Role, string> = { view: "Can view", comment: "Can comment", edit: "Can edit", host: "Host" };
@@ -17,10 +16,9 @@ function doing(p: Person, s: State, live: ReturnType<typeof useStore>["cursors"]
   return can[p.role];
 }
 
-export function Top({ s, linked }: { s: State; linked: boolean }) {
+export function Top({ s, invite, setInvite }: { s: State; invite: boolean; setInvite: (on: boolean) => void }) {
   const { cursors } = useStore();
   const [who, setWho] = useState("");
-  const [invite, setInvite] = useState(false);
   const ref = useAway<HTMLDivElement>(!!who, () => setWho(""));
   const inv = useAway<HTMLDivElement>(invite, () => setInvite(false));
   const people = s.people ?? [];
@@ -30,6 +28,7 @@ export function Top({ s, linked }: { s: State; linked: boolean }) {
   const kinds = idle.filter((a, i) => idle.findIndex((b) => b.kind === a.kind) === i); // One picture for each kind.
   return (
     <header className="top">
+      <span className="logo">Devroom</span>
       <h1>{s.room || "Joining…"}</h1>
       <span className="sep" />
       <div className="who" ref={ref}>
@@ -102,12 +101,6 @@ export function Top({ s, linked }: { s: State; linked: boolean }) {
           </div>
         )}
       </div>
-      {(!s.online || !linked) && (
-        <span className="off" role="status" title={s.problem}>
-          Connecting again…
-        </span>
-      )}
-      <CodeStatus s={s} />
       {s.host && (
         <div className="slot inv" ref={inv}>
           <button className="btn main" aria-expanded={invite} onClick={() => setInvite(!invite)}>

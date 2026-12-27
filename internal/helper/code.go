@@ -31,6 +31,7 @@ func (h *Helper) OnCode(from string, b []byte) {
 func (h *Helper) codeChanged(disk bool) {
 	if disk {
 		h.arrived()
+		h.win.send(map[string]string{"type": "disk"})
 	}
 	if disk && h.project().Static && h.App == "" {
 		h.win.send(map[string]string{"type": "reload"})

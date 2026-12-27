@@ -1,18 +1,17 @@
 import { ArrowUp, FileText, Mic, MousePointerClick, Square, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Brief } from "./Brief";
-import { act, ask, dictate, listenersReload, toast, useStore } from "./store";
+import { act, ask, dictate, listenersReload, showTab, toast, useStore } from "./store";
 import type { Cursor, FromProbe, Pin, Scene, State, Target } from "./types";
 import { colorOf } from "./ui";
 
 type Mode = "comment" | "chat";
 
-export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string | null; setOpen: (id: string | null) => void; setMissing: (ids: string[]) => void }) {
+export function Stage({ s, shown, setPage, palette, open, setOpen, setMissing }: { s: State; shown: boolean; setPage: (page: string) => void; palette: () => void; open: string | null; setOpen: (id: string | null) => void; setMissing: (ids: string[]) => void }) {
   const { cursors } = useStore();
   const frame = useRef<HTMLIFrameElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const gone = useRef(0);
-  const [page, setPage] = useState("/");
   const [live, setLive] = useState(false);
   const [picking, setPicking] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
@@ -60,13 +59,15 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
         setPicking(false);
         return;
       }
+      if (k === "palette") return palette();
       if (!mayWrite) return;
+      showTab("app");
       if (k === "/") setMode("chat");
       else setPicking(true), setMode("comment");
       window.focus();
-      input.current?.focus();
+      setTimeout(() => input.current?.focus(), 0); // The app can be behind a code tab.
     },
-    [mayWrite],
+    [mayWrite, palette],
   );
 
   useEffect(() => {
@@ -110,14 +111,14 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
     };
     addEventListener("message", on);
     return () => removeEventListener("message", on);
-  }, [origin, post, setOpen, setMissing, key]);
+  }, [origin, post, setPage, setOpen, setMissing, key]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") key("Escape");
-      else if (!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && (e.key === "/" || e.key === "c")) e.preventDefault(), key(e.key);
+      else if (!t.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && (e.key === "/" || e.key === "c")) e.preventDefault(), key(e.key);
     };
     const again = () => post({ type: "reload" });
     addEventListener("keydown", on);
@@ -158,7 +159,7 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
   const leaveChat = () => (setMode("comment"), setText(""), point(at.current));
 
   return (
-    <main className="stage">
+    <main className="stage" hidden={!shown}>
       {s.app.ready ? (
         <iframe ref={frame} src={src} title="The app that your team builds" onLoad={() => post({ type: "scene", scene: latest.current })} allow="clipboard-write" />
       ) : (
@@ -222,7 +223,6 @@ export function Stage({ s, open, setOpen, setMissing }: { s: State; open: string
         }}
       />
       {doc && <Brief file={doc} places={places} close={() => setDoc(null)} />}
-      <span className="page">{page !== "/" ? page : ""}</span>
     </main>
   );
 }
