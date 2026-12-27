@@ -41,7 +41,7 @@ export async function world() {
         throw new Error(`${name} did not start: ${h.out}`);
       };
       h.url = await find(/Window\s+(\S+)/);
-      if (args[0] !== "join") h.invite = await find(/devroom join '([^']+)'/);
+      if (args[0] !== "join" && args[0] !== "home") h.invite = await find(/devroom join '([^']+)'/);
       return h;
     },
     async open(name, url, size = { width: 1440, height: 900 }, opts = process.env.SCALE ? { deviceScaleFactor: +process.env.SCALE } : {}) {

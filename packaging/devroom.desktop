@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Devroom
+Comment=A shared room on top of the web app that your team builds
+Exec=devroom home
+Icon=devroom
+Terminal=false
+Categories=Development;
+Keywords=web;agent;code;team;

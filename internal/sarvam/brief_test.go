@@ -12,6 +12,9 @@ import (
 func TestBrief(t *testing.T) {
 	asked, answer := 0, "1 | make it big\n 0 | add a PDF\n9 | not in the list\nno line\n2 |\n**2** | red please"
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		if q.URL.Path == "/" {
+			return // A Devroom that runs on this computer looks for web servers.
+		}
 		if q.Header.Get("api-subscription-key") != "k" {
 			t.Error("no key")
 		}

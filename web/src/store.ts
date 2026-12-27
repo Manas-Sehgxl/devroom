@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from "react";
-import type { Person, Saved, State, Target, Versions } from "./types";
+import type { Dirs, HomeState, Person, Saved, State, Target, Versions } from "./types";
 
 export type Live = { person: Person; target?: Target; text?: string; at: number };
 type Toast = { id: number; text: string; bad: boolean };
 export type FileTab = { kind: "file"; id: string; path: string; text?: string; sent?: string; gone?: boolean; dirty?: boolean; n: number };
 export type ChangeTab = { kind: "change"; id: string; thread: string; files: { path: string; before: string | null; after: string | null }[] };
 export type Tab = FileTab | ChangeTab;
-type Store = { tabs: Tab[]; tab: string; tree: string[] | null; editor: string; state: State | null; link: "connecting" | "on" | "off" | "denied"; cursors: Record<string, Live>; toasts: Toast[]; look: Versions | null; saved: Saved[] | null; hint: { path: string; text: string } | null; busy: string };
+type Store = { home: HomeState | null; dirs: Dirs | null; closed: boolean; tabs: Tab[]; tab: string; tree: string[] | null; editor: string; state: State | null; link: "connecting" | "on" | "off" | "denied"; cursors: Record<string, Live>; toasts: Toast[]; look: Versions | null; saved: Saved[] | null; hint: { path: string; text: string } | null; busy: string };
 
-let store: Store = { tabs: [], tab: "app", tree: null, editor: "", state: null, link: "connecting", cursors: {}, toasts: [], look: null, saved: null, hint: null, busy: "" };
+let store: Store = { home: null, dirs: null, closed: false, tabs: [], tab: "app", tree: null, editor: "", state: null, link: "connecting", cursors: {}, toasts: [], look: null, saved: null, hint: null, busy: "" };
 const listeners = new Set<() => void>();
 export const get = () => store;
 const set = (s: Partial<Store>) => {
@@ -41,7 +41,12 @@ export function connect() {
   ws.onopen = () => ws!.send(JSON.stringify({ token }));
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type === "state") {
+    if (m.type === "state" && m.home) {
+      wait = 500;
+      set({ home: m, link: "on" });
+    } else if (m.type === "go") location.href = m.url;
+    else if (m.type === "dirs") set({ dirs: m });
+    else if (m.type === "state") {
       wait = 500;
       const here = new Set((m.people ?? []).map((p: Person) => p.id));
       const cursors = Object.fromEntries(Object.entries(store.cursors).filter(([id]) => here.has(id)));
@@ -64,6 +69,7 @@ export function connect() {
     else if (m.type === "reload") listenersReload.forEach((f) => f());
   };
   ws.onclose = (e) => {
+    if (store.closed) return;
     if (e.code === 4001) return set({ link: "denied" });
     set({ link: "off" });
     setTimeout(connect, wait);
@@ -87,6 +93,8 @@ export const ask = (type: string, id = "", value = "", text = "") => raw({ type,
 export const decide = (path: string, how: string, seen: string, text = "") => raw({ type: "decide", id: path, value: how, text, seen });
 // slow is a command that Sarvam answers after some seconds.
 export const slow = (type: string, id = "") => (set({ busy: type }), ask(type, id));
+export const slowly = (type: string, id: string, value: string, text = "") => (set({ busy: type }), ask(type, id, value, text));
+export const quit = () => (set({ closed: true }), ask("quit"));
 export const ready = () => set({ busy: "" });
 export async function dictate(audio: Blob, near: string) {
   const r = await fetch("/voice?near=" + encodeURIComponent(near), { method: "POST", body: audio, headers: { Authorization: "Bearer " + token } });

@@ -4,6 +4,7 @@ import { ChangeView, FileView } from "./Code";
 import { CodeStatus } from "./CodeStatus";
 import { Look } from "./Look";
 import { Palette, type Command } from "./Palette";
+import { Home } from "./Home";
 import { Bar, Rail } from "./Rail";
 import { Stage } from "./Stage";
 import { Tabs } from "./Tabs";
@@ -11,7 +12,7 @@ import { Top } from "./Top";
 import { dismiss, showTab, useStore } from "./store";
 
 export function App() {
-  const { state, link, toasts, look, tabs, tab } = useStore();
+  const { state, link, look, tabs, tab, home, closed } = useStore();
   const [side, setSide] = useKept("side");
   const [board, setBoard] = useKept("board");
   const [page, setPage] = useState("/");
@@ -56,6 +57,14 @@ export function App() {
         The address needs its private part. Copy the full Window address that <code>devroom</code> shows, or run <code>devroom status</code>.
       </Full>
     );
+  if (closed) return <Full title="The room is closed">You can close this window. Your files and comments stay on your computer.</Full>;
+  if (home)
+    return (
+      <>
+        <Home h={home} off={link !== "on"} />
+        <Toasts />
+      </>
+    );
   if (!state) return <Full title="Devroom">{link === "off" ? "Devroom does not run now. Start it again in your project folder." : "Opening the room…"}</Full>;
   const mayEdit = state.me.role === "host" || state.me.role === "edit";
   if (state.ended)
@@ -98,13 +107,20 @@ export function App() {
       </footer>
       {finding && <Palette commands={commands} close={() => setFinding(false)} />}
       {look && <Look v={look} />}
-      <div className="toasts" role="status">
-        {toasts.map((t) => (
-          <button key={t.id} className={t.bad ? "toast bad" : "toast"} onClick={() => dismiss(t.id)}>
-            {t.text}
-          </button>
-        ))}
-      </div>
+      <Toasts />
+    </div>
+  );
+}
+
+function Toasts() {
+  const { toasts } = useStore();
+  return (
+    <div className="toasts" role="status">
+      {toasts.map((t) => (
+        <button key={t.id} className={t.bad ? "toast bad" : "toast"} onClick={() => dismiss(t.id)}>
+          {t.text}
+        </button>
+      ))}
     </div>
   );
 }

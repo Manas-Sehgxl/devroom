@@ -13,6 +13,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/Manas-Sehgxl/devroom/internal/config"
 	p "github.com/Manas-Sehgxl/devroom/internal/protocol"
 	"github.com/Manas-Sehgxl/devroom/internal/secure"
 	"github.com/Manas-Sehgxl/devroom/web"
@@ -28,6 +29,7 @@ type window struct {
 	mu      sync.Mutex
 	tabs    map[chan []byte]bool
 	waiting bool
+	left    time.Time // when a tab closed the last time
 }
 
 func newWindow(h *Helper) *window {
@@ -67,6 +69,19 @@ func (w *window) ServeHTTP(rw http.ResponseWriter, q *http.Request) {
 	hd.Set("Cache-Control", "no-store")
 	// Frames can show any local port, because the app has its own port.
 	hd.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; media-src blob:; frame-src http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	if w.h.Home && q.URL.Path != "/ws" {
+		static(rw, q)
+		return
+	}
+	if q.URL.Path == "/quit" {
+		if q.Method != "POST" || !w.allowed(q) || w.h.Quit == nil {
+			http.Error(rw, "not allowed", http.StatusForbidden)
+			return
+		}
+		rw.WriteHeader(http.StatusNoContent)
+		w.h.Quit()
+		return
+	}
 	if q.URL.Path == "/voice" {
 		w.voice(rw, q)
 		return
@@ -83,6 +98,10 @@ func (w *window) ServeHTTP(rw http.ResponseWriter, q *http.Request) {
 		w.socket(rw, q)
 		return
 	}
+	static(rw, q)
+}
+
+func static(rw http.ResponseWriter, q *http.Request) {
 	files, _ := fs.Sub(web.Files, "dist")
 	http.FileServerFS(files).ServeHTTP(rw, q)
 }
@@ -152,7 +171,7 @@ func (w *window) socket(rw http.ResponseWriter, q *http.Request) {
 	w.mu.Lock()
 	w.tabs[out] = true
 	w.mu.Unlock()
-	defer func() { w.mu.Lock(); delete(w.tabs, out); w.mu.Unlock() }()
+	defer func() { w.mu.Lock(); delete(w.tabs, out); w.left = time.Now(); w.mu.Unlock() }()
 	out <- w.state()
 	go func() {
 		defer cancel()
@@ -190,7 +209,7 @@ func (w *window) socket(rw http.ResponseWriter, q *http.Request) {
 				}
 			}
 		}
-		if r.Type == "suggest" || r.Type == "catchUp" || r.Type == "tunnel" {
+		if h := w.h; h.Home || r.Type == "suggest" || r.Type == "catchUp" || r.Type == "tunnel" {
 			go do() // These need some seconds. Other commands must not wait.
 		} else {
 			do()
@@ -247,6 +266,9 @@ func (w *window) close() {
 
 func (w *window) state() []byte {
 	h := w.h
+	if h.Home {
+		return h.homeState()
+	}
 	rooms := h.rooms()
 	var code any
 	if h.sync != nil {
@@ -262,7 +284,7 @@ func (w *window) state() []byte {
 		"online": h.online, "problem": h.problem, "ended": h.ended, "host": h.Host != nil, "sarvam": h.Sarvam != nil, "myAgents": kinds, "undo": h.undo, "code": code, "asking": h.asking, "news": len(h.news), "summary": h.summary,
 		"speak": h.Speak, "model": h.Model, "models": h.models,
 		"app":       map[string]any{"url": h.appURL, "ready": h.app.ready(), "script": h.project().Script, "project": h.HasProject, "empty": h.empty(), "dir": h.Project.Dir},
-		"languages": p.Languages, "rooms": rooms}
+		"languages": p.Languages, "rooms": rooms, "version": config.Version()}
 	if h.Host != nil {
 		s["tunnel"] = map[bool]string{true: "none"}[h.RelayPort == 0]
 		if h.public != "" {
@@ -282,7 +304,14 @@ var fromWindow = map[string]bool{p.Cursor: true, p.New: true, p.Reply: true, p.R
 
 func (w *window) handle(r request) (any, error) {
 	h := w.h
+	if h.Home {
+		return h.fromHome(r)
+	}
 	switch r.Type {
+	case "quit":
+		if h.Quit != nil {
+			h.Quit()
+		}
 	case "do":
 		if r.Do == nil || !fromWindow[r.Do.Type] {
 			return nil, errBad

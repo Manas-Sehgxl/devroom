@@ -1,0 +1,14 @@
+# Makes the .deb and .rpm packages. release.yml sets VERSION and ARCH.
+name: devroom
+arch: ${ARCH}
+version: ${VERSION}
+maintainer: Manas-Sehgxl <212623635+Manas-Sehgxl@users.noreply.github.com>
+description: A shared room on top of the web app that your team builds.
+homepage: https://github.com/Manas-Sehgxl/devroom
+license: MIT
+recommends: [git]
+contents:
+  - { src: "out/bin/linux_${ARCH}/devroom", dst: /usr/bin/devroom, expand: true, file_info: { mode: 0755 } }
+  - { src: packaging/devroom.desktop, dst: /usr/share/applications/devroom.desktop }
+  - { src: packaging/icon.svg, dst: /usr/share/icons/hicolor/scalable/apps/devroom.svg }
+  - { src: LICENSE, dst: /usr/share/licenses/devroom/LICENSE }

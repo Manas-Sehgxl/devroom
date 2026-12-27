@@ -2,12 +2,12 @@ import { Files, Search, SquareKanban } from "lucide-react";
 import { useState } from "react";
 import { Tree } from "./Tree";
 import type { RoomEntry, State } from "./types";
-import { ask, toast } from "./store";
+import { ask, quit, toast } from "./store";
 import { Avatar, useAway } from "./ui";
 
 const colors = ["#ff9152", "#2fc6b0", "#6cb2ff", "#ffd75e", "#a996ff", "#ff8fb1", "#9bd66b"];
 const hash = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
-const plural = (n: number, s: string) => `${n} ${n === 1 ? s : s === "person" ? "people" : s + "s"}`;
+export const plural = (n: number, s: string) => `${n} ${n === 1 ? s : s === "person" ? "people" : s + "s"}`;
 
 function about(r: RoomEntry) {
   if (!r.open) return "Closed";
@@ -170,6 +170,12 @@ function Self({ s }: { s: State }) {
               Run <code>devroom key</code> and start Devroom again to use Sarvam.
             </p>
           )}
+          <div className="leave">
+            <button className="btn" onClick={() => confirm(s.host ? "Close this room for everyone?" : "Leave this room?") && quit()}>
+              {s.host ? "Close the room" : "Leave the room"}
+            </button>
+            <small>Devroom {s.version}</small>
+          </div>
         </div>
       )}
     </div>

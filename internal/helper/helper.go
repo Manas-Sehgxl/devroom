@@ -43,6 +43,8 @@ type Options struct {
 	Invite     string     // shown to the host
 	RelayPort  int        // port of the built-in relay, or 0
 	Host       *link.Host // nil for a teammate
+	Home       bool       // only the start screen, without a room
+	Quit       func()     // closes the room, or leaves it
 }
 
 type Helper struct {

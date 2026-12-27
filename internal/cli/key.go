@@ -5,13 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
-	"time"
 
 	"golang.org/x/term"
 
-	"github.com/Manas-Sehgxl/devroom/internal/config"
 	"github.com/Manas-Sehgxl/devroom/internal/sarvam"
 )
 
@@ -26,19 +22,9 @@ func key(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	k := strings.TrimPrefix(strings.TrimSpace(string(b)), "SARVAM_API_KEY=")
-	if !strings.HasPrefix(k, "sk_") || strings.ContainsAny(k, " \t'\"") {
-		return errors.New("this is not a Sarvam key. A key starts with sk_. Nothing was changed")
-	}
-	ctx, stop := context.WithTimeout(ctx, 20*time.Second)
-	defer stop()
-	if err := sarvam.New(k).Check(ctx); err != nil {
-		return fmt.Errorf("the key did not work, so nothing was changed: %w", err)
-	}
-	path := filepath.Join(config.Dir(), "env")
-	if err := config.Write(path, []byte("SARVAM_API_KEY="+k+"\n")); err != nil {
+	if err := sarvam.Save(ctx, string(b)); err != nil {
 		return err
 	}
-	fmt.Println("The key works. Devroom saved it in", path)
+	fmt.Println("The key works. Devroom saved it in", sarvam.File())
 	return nil
 }

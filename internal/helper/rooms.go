@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -153,14 +154,9 @@ func (h *Helper) rooms() []roomView {
 // openRoom starts another helper for a project folder on this computer. Its
 // window opens in the browser.
 func (h *Helper) openRoom(dir string) error {
-	if home, err := os.UserHomeDir(); err == nil && (dir == "~" || strings.HasPrefix(dir, "~/")) {
-		dir = filepath.Join(home, strings.TrimPrefix(dir, "~"))
-	}
-	if !filepath.IsAbs(dir) {
-		return errors.New("give the full path of the project folder")
-	}
-	if i, err := os.Stat(dir); err != nil || !i.IsDir() {
-		return errors.New("this folder does not exist")
+	dir, err := folder(dir)
+	if err != nil {
+		return err
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -173,5 +169,28 @@ func (h *Helper) openRoom(dir string) error {
 		return err
 	}
 	go c.Wait()
+	return nil
+}
+
+// Close ends another helper on this computer, and waits until it is gone.
+func Close(e Entry) error {
+	at, token, _ := strings.Cut(e.URL, "#")
+	q, err := http.NewRequest("POST", at+"quit", nil)
+	if err != nil {
+		return err
+	}
+	q.Header.Set("Authorization", "Bearer "+token)
+	c := http.Client{Timeout: 5 * time.Second}
+	res, err := c.Do(q)
+	if err != nil {
+		return errors.New("the room does not answer")
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusNoContent {
+		return errors.New("the room refused")
+	}
+	for end := time.Now().Add(5 * time.Second); alive(e.Pid) && time.Now().Before(end); {
+		time.Sleep(50 * time.Millisecond)
+	}
 	return nil
 }

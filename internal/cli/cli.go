@@ -39,6 +39,7 @@ const usage = `Devroom: a shared room on top of the web app that your team build
 
   devroom                  open a room for the project in this folder
   devroom join <invite>    join a room
+  devroom home             show the start screen: open a project or join a room
   devroom status           show the rooms that are open on this computer
   devroom restore          put back a file from before a change
   devroom agent add <name> connect your own Claude Code, Codex or Cursor
@@ -46,6 +47,7 @@ const usage = `Devroom: a shared room on top of the web app that your team build
   devroom config           show or change your settings
   devroom key              add or replace your Sarvam API key
   devroom relay            run only the relay, for example on a server
+  devroom version          show the version
 
 Use "devroom <command> -h" to see the flags.
 `
@@ -53,8 +55,13 @@ Use "devroom <command> -h" to see the flags.
 func Main(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if (len(args) == 0 || args[0] == "home" && len(args) == 1) && doubleClicked() {
+		if err := hide("home", "-background"); err == nil {
+			return 0
+		}
+	}
 	cmd := "open"
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+	if len(args) > 0 && (!strings.HasPrefix(args[0], "-") || strings.HasSuffix(args[0], "-version")) {
 		cmd, args = args[0], args[1:]
 	}
 	var err error
@@ -63,6 +70,10 @@ func Main(args []string) int {
 		err = open(ctx, args)
 	case "join":
 		err = join(ctx, args)
+	case "home":
+		err = home(ctx, args)
+	case "version", "-version", "--version":
+		fmt.Println("devroom", config.Version())
 	case "status":
 		status()
 	case "restore":
@@ -211,6 +222,14 @@ func open(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	if !o.HasProject && o.App == "" && c.dir == "." {
+		fmt.Println("This folder has no web project, so here is the start screen.")
+		var a []string
+		if c.noOpen {
+			a = append(a, "-no-open")
+		}
+		return home(ctx, append(a, "-port", fmt.Sprint(c.port)))
+	}
 	if !o.HasProject && o.App == "" {
 		return errors.New("this folder has no web project. Go to your project folder, or use -dir")
 	}
@@ -267,6 +286,7 @@ func open(ctx context.Context, args []string) error {
 	done := make(chan error, 1)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	h.Quit = cancel
 	h.Start(ctx)
 	if err := h.UseHostRoom(r); err != nil {
 		return err
@@ -329,17 +349,37 @@ func join(ctx context.Context, args []string) error {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	h.Quit = cancel
 	g := &link.Guest{Invite: inv, Key: key, Me: o.Me, Password: c.password, OnEvent: h.OnEvent, OnCode: func(b []byte) { h.OnCode("", b) }, Online: h.Online}
 	h.Room, h.SendCode = g, func(_ string, b []byte) error { return g.SendCode(b) }
 	h.Start(ctx)
 	fmt.Printf("\n  Window   %s\n\n  Press Ctrl+C to leave the room.\n\n", h.URL())
 	browse(h.URL(), c.noOpen)
 	err = g.Run(ctx)
-	if ctx.Err() == nil {
+	if ctx.Err() != nil {
+		return nil // The person left.
+	} else {
 		h.Ended(err.Error())
 		time.Sleep(500 * time.Millisecond)
 	}
 	return err
+}
+
+// home shows the start screen, for people who do not start in a project folder.
+func home(ctx context.Context, args []string) error {
+	f := flag.NewFlagSet("devroom home", flag.ExitOnError)
+	port := f.Int("port", 4100, "port of the Devroom window")
+	noOpen := f.Bool("no-open", false, "do not open the browser")
+	f.Bool("background", false, "Devroom uses this when it starts without a terminal")
+	f.Parse(args)
+	h := helper.New(helper.Options{Home: true})
+	if err := h.Listen(ctx, *port); err != nil {
+		return err
+	}
+	fmt.Printf("\n  Window   %s\n\n", h.URL())
+	browse(h.URL(), *noOpen)
+	h.RunHome(ctx)
+	return nil
 }
 
 func browse(u string, no bool) {
@@ -400,12 +440,8 @@ func stopAll() error {
 		fmt.Println("No room is open on this computer.")
 	}
 	for _, e := range all {
-		pr, err := os.FindProcess(e.Pid)
-		if err != nil {
-			return err
-		}
-		if err := pr.Signal(syscall.SIGTERM); err != nil {
-			return err
+		if err := helper.Close(e); err != nil {
+			return fmt.Errorf("cannot close %s: %w", e.Name, err)
 		}
 		fmt.Println("Closed", e.Name)
 	}

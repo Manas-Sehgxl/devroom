@@ -18,7 +18,11 @@ export type Task = {
 export type Thread = { id: string; target?: Target; notes: Note[]; resolved?: boolean; task?: Task; at: number };
 export type RoomEntry = { name: string; dir?: string; url?: string; people: number; agents: number; working: number; waiting: number; host: boolean; open: boolean; here: boolean };
 
+export type HomeState = { home: true; rooms: RoomEntry[]; key: boolean; version: string; dir: string; sep: string };
+export type Dirs = { path: string; parent: string; project: string; items: { name: string; path: string; project: string }[] };
 export type State = {
+  home?: false;
+  version: string;
   room: string;
   me: Person;
   people: Person[] | null;

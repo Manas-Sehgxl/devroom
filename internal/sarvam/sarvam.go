@@ -29,12 +29,29 @@ func New(key string) *Client {
 	return &Client{Key: key, Base: cmp.Or(os.Getenv("SARVAM_BASE_URL"), base)}
 }
 
+// File is where Save puts the key. Only this user can read it.
+func File() string { return filepath.Join(config.Dir(), "env") }
+
+// Save tries a key, and keeps it only if it works.
+func Save(ctx context.Context, k string) error {
+	k = strings.TrimPrefix(strings.TrimSpace(k), "SARVAM_API_KEY=")
+	if !strings.HasPrefix(k, "sk_") || strings.ContainsAny(k, " \t\r\n'\"") {
+		return errors.New("this is not a Sarvam key. A key starts with sk_. Nothing was changed")
+	}
+	ctx, stop := context.WithTimeout(ctx, 20*time.Second)
+	defer stop()
+	if err := New(k).Check(ctx); err != nil {
+		return fmt.Errorf("the key did not work, so nothing was changed: %w", err)
+	}
+	return config.Write(File(), []byte("SARVAM_API_KEY="+k+"\n"))
+}
+
 // Load finds the key in SARVAM_API_KEY, then in the file that "devroom key"
 // writes. It returns nil if there is no key.
 func Load() *Client {
 	key := os.Getenv("SARVAM_API_KEY")
 	if key == "" {
-		b, _ := os.ReadFile(filepath.Join(config.Dir(), "env"))
+		b, _ := os.ReadFile(File())
 		for line := range strings.Lines(string(b)) {
 			if v, ok := strings.CutPrefix(strings.TrimSpace(line), "SARVAM_API_KEY="); ok {
 				key = strings.Trim(v, `"' `)

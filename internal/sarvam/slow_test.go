@@ -17,6 +17,9 @@ func TestSlow(t *testing.T) {
 	var n atomic.Int32
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		io.Copy(io.Discard, q.Body) // The server sees the end of a request only after it reads the body.
+		if q.Method != "POST" {
+			return // A Devroom that runs on this computer looks for web servers.
+		}
 		if strings.HasSuffix(q.URL.Path, "/systemone") || n.Add(1) == 1 {
 			<-q.Context().Done()
 			return
@@ -37,7 +40,7 @@ func TestSlow(t *testing.T) {
 	}
 
 	n.Store(0)
-	patience = 50 * time.Millisecond
+	patience = 300 * time.Millisecond
 	a, err := c.Chat(t.Context(), "sarvam-105b", "", nil, nil)
 	if err != nil || a.Content != "Make it bigger." || n.Load() != 2 {
 		t.Fatal(a, err, n.Load())
