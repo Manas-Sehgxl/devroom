@@ -66,12 +66,12 @@ export function useScene(approve: (yes: boolean) => void) {
     const bubble = one(".bubble");
     const face = one(".comment .face");
     const light = one(".comment .light");
-    const content = all(".comment :is(.top, .app)");
     const layers = all(".scene li").map((li) => ({
       slab: one(".slab", li),
       edge: one(".edge", li),
       strip: all(".strip", li),
       wire: all(".wire i", li),
+      face: one(".face", li),
       about: one(".about", li),
       name: one(".about h2", li),
       text: one(".about p", li),
@@ -90,14 +90,16 @@ export function useScene(approve: (yes: boolean) => void) {
 
     let m = {} as Measures;
     let width = 0;
+    let height = 0;
     let grow = 1; // How much the window grows in the flight. Its edges leave the stage before the end, so that only the next headline is there.
     const measure = () => {
       const css = getComputedStyle(scene);
       for (const n of names) m[n] = parseFloat(css.getPropertyValue("--" + n));
       width = scene.clientWidth;
+      height = scene.clientHeight;
       arrive.style.transformOrigin = `50% ${m.mid}px`;
       const cover = (stage: number, side: number, at: number) => stage / 2 / (side * Math.min(at, 1 - at));
-      grow = ((m.phone ? 1.5 : 2) * Math.max(cover(width, m.w, m["at-x"]), cover(scene.clientHeight, m.h, m["at-y"]))) / m["size-closed"];
+      grow = ((m.phone ? 1.5 : 2) * Math.max(cover(width, m.w, m["at-x"]), cover(height, m.h, m["at-y"]))) / m["size-closed"];
     };
 
     const show = (s: Moment) => {
@@ -114,9 +116,10 @@ export function useScene(approve: (yes: boolean) => void) {
       put(skip, "visibility", during > 0 ? "" : "hidden");
       fade(demo, m.phone ? open : 1 - fly * 4);
       fade(bubble, 1 - s.done);
-      fade(face, 5 - fly * 6);
-      for (const e of content) fade(e, m.phone ? 1 - fly * 4 : 1);
-      fade(light, 1 - fly * 4);
+      // The browser cannot draw a very large face in time when the visitor scrolls back. So the plate takes its place, on a phone much earlier.
+      // To fade the full face is cheap. To fade what is on it makes the browser draw the face again.
+      fade(face, m.phone ? 1 - fly * 4 : 3 - fly * 5);
+      if (!m.phone) fade(light, 1 - fly * 4);
       // The next headline lies on the screen of the window. It has its final size and place when the flight ends.
       fade(arrive, fly * 5 - 1.4);
       put(
@@ -141,7 +144,9 @@ export function useScene(approve: (yes: boolean) => void) {
           `translate(${px(mix(p.x, m["x-focus"], focus))}, ${px(mix(p.y + i * p.step, y, focus))}) scale(${mix(p.size, m["size-focus"], facing).toFixed(4)}) ` +
             `rotateX(${(p.tilt * (1 - facing)).toFixed(3)}deg) rotateZ(${(p.spin * (1 - facing)).toFixed(3)}deg)`,
         );
-        put(l.slab, "visibility", i && s.level === 1 ? "hidden" : ""); // The first layer covers the others now.
+        // While the window is closed, nobody can see the faces of the lower layers. The layers stay, because the browser
+        // cannot make all of them again in time when the visitor scrolls back.
+        if (i) fade(l.face, s.done === 1 ? 0 : 1);
         fade(l.edge, facing * 5);
         put(l.edge, "transform", `translate3d(${px(10 * m.u * facing)}, ${px(10 * m.u * facing)}, -1px)`);
         for (const e of l.strip) fade(e, open * 12); // In the closed window, no text can shine through a seam.
@@ -190,7 +195,8 @@ export function useScene(approve: (yes: boolean) => void) {
         arrive.style.transformOrigin = "";
         return;
       }
-      measure();
+      // The address bar of a phone comes and goes while the visitor scrolls. The scene keeps its size then.
+      if (scene.clientWidth !== width || scene.clientHeight !== height) measure();
       next();
     };
     reset();

@@ -6,12 +6,25 @@ type Person = { who: string; name: string };
 const rand = (from: number, to: number) => from + Math.random() * (to - from);
 const travel = 900;
 
-// The place that a frame goes around: the words of a text, or the full box of a thing with its own background.
-function shape(e: Element) {
-  if (getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") return e.getBoundingClientRect();
-  const words = document.createRange();
-  words.selectNodeContents(e);
-  return words.getBoundingClientRect();
+// The frame around an element: around the words of a text, or around the full box of a thing with its own background.
+function around(e: Element) {
+  const css = getComputedStyle(e);
+  const box = e.getBoundingClientRect();
+  const gap = 6;
+  let { left, right, top, bottom } = box;
+  if (css.backgroundColor === "rgba(0, 0, 0, 0)") {
+    const words = document.createRange();
+    words.selectNodeContents(e);
+    ({ left, right, top, bottom } = words.getBoundingClientRect());
+    // The lines of a headline are close together, and the next one can be another element. The frame must not touch it.
+    const size = parseFloat(css.fontSize);
+    if (parseFloat(css.lineHeight) < size * 1.1) {
+      const low = /[gjpqy,;]/.test(e.textContent ?? ""); // These letters go below the line.
+      top = box.top + size * 0.02 + gap;
+      bottom = box.bottom + size * (low ? 0.1 : 0) - gap;
+    }
+  }
+  return { left: left - gap, top: top - gap, width: right - left + 2 * gap, height: bottom - top + 2 * gap };
 }
 
 // Cursors that go around on the page, as in a Devroom room. Each one goes to a random [data-point] element
@@ -54,12 +67,11 @@ export function Team({ people }: { people: Person[] }) {
           continue;
         }
         const base = layer.getBoundingClientRect();
-        const r = shape(p.target);
-        const gap = 6;
-        const x = r.left - base.left - gap;
-        const y = r.top - base.top - gap;
-        const w = r.width + 2 * gap;
-        const h = r.height + 2 * gap;
+        const r = around(p.target);
+        const x = r.left - base.left;
+        const y = r.top - base.top;
+        const w = r.width;
+        const h = r.height;
         // The cursor stays at the right side, where its name covers no text. Without space there, it goes to the lower right corner.
         const end = innerWidth - base.left - p.cursor.offsetWidth - 8;
         const to = x + w - 8 <= end ? [x + w - 8, y + h - Math.min(h / 2, 30)] : [end, y + h - 8];

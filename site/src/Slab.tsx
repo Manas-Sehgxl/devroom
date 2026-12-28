@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 // A slab is a thick plate with round corners, made from flat HTML parts. Its size
 // comes from the CSS variables --w, --h, --t (thickness) and --r (corner radius).
 
-const parts = 8; // strips in each round corner
+const parts = 5; // strips in each round corner
 const light = { x: -0.9, y: 0.25 }; // Seen from above, the light comes from the left.
 
 // shade gives the color of a side that looks in the direction (x, y).
@@ -49,7 +49,12 @@ export function Slab({ children }: { children: ReactNode }) {
           <i key={i} style={s} />
         ))}
       </div>
-      <div className="plate" aria-hidden="true" />
+      <div className="plate" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
       <div className="face">
         <div className="light" aria-hidden="true" />
         {children}

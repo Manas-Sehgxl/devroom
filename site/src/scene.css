@@ -96,9 +96,16 @@
 .light { position: absolute; inset: 0; z-index: -1; background: linear-gradient(115deg, var(--face-lit) 0%, var(--face) 46%); }
 /* A plate of one color behind the face. Near the end of the flight the face is too large to draw in time, and the plate takes its place. */
 .plate { position: absolute; inset: 0; transform-style: preserve-3d; }
-.plate::before, .plate::after { content: ""; position: absolute; background: var(--face); transform: translateZ(-0.4px); will-change: transform; }
+.plate::before, .plate::after, .plate i { content: ""; position: absolute; background: var(--face); transform: translateZ(-0.4px); will-change: transform; }
 .plate::before { inset: 0 var(--r); }
 .plate::after { inset: var(--r) 0; }
+/* The round corners. Only the first layer is ever seen without its face. */
+.plate i { display: none; width: calc(2 * var(--r)); height: calc(2 * var(--r)); border-radius: 50%; }
+.comment .plate i { display: block; }
+.plate i:nth-child(-n + 2) { top: 0; }
+.plate i:nth-child(n + 3) { bottom: 0; }
+.plate i:nth-child(odd) { left: 0; }
+.plate i:nth-child(even) { right: 0; }
 
 .ground {
   position: absolute;
@@ -106,14 +113,15 @@
   top: calc(var(--h) / -2);
   width: var(--w);
   height: var(--h);
-  border-radius: calc(60 * var(--u));
-  background: var(--shadow);
-  filter: blur(calc(30 * var(--u)));
   will-change: transform;
   transform:
     translate(calc(var(--x-rest) + 22 * var(--u)), calc(var(--y-rest) + 3 * var(--step) + var(--drop) + 12 * var(--u)))
     scale(calc(var(--size-rest) * 0.95)) rotateX(var(--tilt-rest)) rotateZ(var(--spin-rest));
 }
+/* The blur is inside the layer that moves, so the browser makes it only once. */
+.ground::before { content: ""; position: absolute; inset: 0; border-radius: calc(60 * var(--u)); background: var(--shadow); filter: blur(calc(30 * var(--u))); }
+.arrive, .say { will-change: transform, opacity; }
+.about, .comment .bubble { will-change: opacity; }
 
 .scene {
   --size-closed: 0.98;
@@ -316,5 +324,5 @@
   .stage { position: static; height: auto; min-height: 0; padding-bottom: 0; }
   .scene * { transition: none !important; }
   .scene { --open: 1; position: relative; inset: auto; height: 100svh; min-height: 640px; margin: 0 calc(var(--side) * -1); }
-  .slab, .ground { will-change: auto; }
+  .slab, .ground, .arrive, .say, .about, .comment .bubble { will-change: auto; }
 }
