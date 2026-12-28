@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Devroom: comment on localhost, get the fix</title>
+    <meta name="description" content="Your team comments on your running dev server in its own language. Sarvam writes a clear task. You approve it, and an agent changes the code." />
+    <meta name="theme-color" content="#010409" />
+    <script>
+      try {
+        if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light";
+      } catch {}
+    </script>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <div id="root"><!--page--></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

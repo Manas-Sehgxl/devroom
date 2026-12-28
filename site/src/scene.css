@@ -1,0 +1,318 @@
+/* The measures of the scene. They have types, so that useScene.ts can read them in px and degrees.
+   This file shows the two still poses: the closed window (--open: 0) and the four layers (--open: 1).
+   useScene.ts makes the movement between them, and all that comes after. */
+@property --phone { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --size-closed { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --size-open { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --size-focus { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --at-x { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --at-y { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --tilt-closed { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --tilt-open { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --spin-closed { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --spin-open { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --u { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --w { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --h { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --t { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --gap { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --split { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --mid { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --x-closed { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --y-closed { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --x-open { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --y-open { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --x-focus { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --y-focus { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
+.say { position: relative; z-index: 2; }
+
+.scene {
+  --open: 0;
+  --phone: 0;
+  --u: min(0.0694vw, 0.111vh); /* One unit is 1px on a screen of 1440 x 900. */
+  --w: calc(960 * var(--u));
+  --h: calc(600 * var(--u));
+  --t: calc(30 * var(--u));
+  --r: calc(26 * var(--u));
+  --tilt-closed: 52deg;
+  --tilt-open: 52deg;
+  --spin-closed: -30deg;
+  --spin-open: -30deg;
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* The empty space around the slabs must not cover links. */
+}
+.scene ol { list-style: none; padding: 0; }
+.comment { --mark: #ff8fb1; }
+.task { --mark: var(--action); } /* It waits for approval, and this is the color of approval. */
+.code { --mark: var(--sarvam); }
+.site { --mark: var(--ink); --light: #dfe9f5; }
+.scene li { --owner: var(--light, var(--mark)); }
+.scene li { position: absolute; inset: 0; }
+
+/* The place of a layer. */
+.slab, .ground {
+  --tilt-rest: calc(var(--tilt-closed) + (var(--tilt-open) - var(--tilt-closed)) * var(--open));
+  --spin-rest: calc(var(--spin-closed) + (var(--spin-open) - var(--spin-closed)) * var(--open));
+  --size-rest: calc(var(--size-closed) + (var(--size-open) - var(--size-closed)) * var(--open));
+  --drop: calc(var(--t) * sin(var(--tilt-rest)) + 2 * var(--u)); /* How far a layer sits below the one above it, with a thin seam. */
+  --step: calc(var(--drop) * var(--size-rest) + var(--gap) * var(--open));
+  --x-rest: calc(var(--x-closed) + (var(--x-open) - var(--x-closed)) * var(--open));
+  --y-rest: calc(var(--y-closed) + (var(--y-open) - var(--y-closed)) * var(--open));
+}
+.slab {
+  position: absolute;
+  left: calc(var(--w) / -2);
+  top: calc(var(--h) / -2);
+  width: var(--w);
+  height: var(--h);
+  transform-style: preserve-3d;
+  will-change: transform;
+  transform: translate(var(--x-rest), calc(var(--y-rest) + var(--i) * var(--step))) scale(var(--size-rest)) rotateX(var(--tilt-rest)) rotateZ(var(--spin-rest));
+  pointer-events: auto;
+}
+.sides { position: absolute; inset: 0; transform-style: preserve-3d; }
+.sides i { position: absolute; left: 0; top: 0; height: var(--t); transform-origin: 0 0; }
+.face {
+  position: absolute;
+  isolation: isolate;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--r);
+  color: #f0f6fc;
+  background: var(--face);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
+}
+/* A solid edge at the right and the bottom, in the color of the owner. It comes out from behind the layer that turns to the visitor. */
+.edge {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r);
+  background: var(--owner);
+  opacity: 0;
+}
+/* The light comes from the top left. It goes away when the flight starts, and then the face and the plate look the same. */
+.light { position: absolute; inset: 0; z-index: -1; background: linear-gradient(115deg, var(--face-lit) 0%, var(--face) 46%); }
+/* A plate of one color behind the face. Near the end of the flight the face is too large to draw in time, and the plate takes its place. */
+.plate { position: absolute; inset: 0; transform-style: preserve-3d; }
+.plate::before, .plate::after { content: ""; position: absolute; background: var(--face); transform: translateZ(-0.4px); will-change: transform; }
+.plate::before { inset: 0 var(--r); }
+.plate::after { inset: var(--r) 0; }
+
+.ground {
+  position: absolute;
+  left: calc(var(--w) / -2);
+  top: calc(var(--h) / -2);
+  width: var(--w);
+  height: var(--h);
+  border-radius: calc(60 * var(--u));
+  background: var(--shadow);
+  filter: blur(calc(30 * var(--u)));
+  will-change: transform;
+  transform:
+    translate(calc(var(--x-rest) + 22 * var(--u)), calc(var(--y-rest) + 3 * var(--step) + var(--drop) + 12 * var(--u)))
+    scale(calc(var(--size-rest) * 0.95)) rotateX(var(--tilt-rest)) rotateZ(var(--spin-rest));
+}
+
+.scene {
+  --size-closed: 0.98;
+  --size-open: 0.7;
+  --x-closed: 84vw;
+  --y-closed: 56vh;
+  --x-open: 65vw;
+  --y-open: 27vh;
+  --gap: calc(117 * var(--u));
+  /* The layer that faces the visitor, and how far away the others go. */
+  --size-focus: 0.78;
+  --x-focus: 66vw;
+  --y-focus: 50vh;
+  --split: 55vh;
+  /* The camera flies to this empty part of the window. */
+  --at-x: 0.5;
+  --at-y: 0.86;
+  --mid: max(50vh, 310px);
+}
+.demo { position: absolute; right: var(--side); bottom: 26px; z-index: 9; font-weight: 600; font-size: 15px; color: var(--soft); }
+
+.about { position: absolute; left: var(--side); top: calc(var(--y-open) + var(--i) * (var(--gap) + var(--t) * 0.55)); width: 270px; opacity: var(--open); }
+.about h2::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 10px; border-radius: 3px; background: var(--mark); }
+.about h2 { font: 700 26px/1.2 var(--head); letter-spacing: -0.02em; transform-origin: 0 100%; }
+.about p { font-size: 16px; line-height: 1.45; color: var(--soft); margin-top: 4px; }
+
+/* What is on the layers. Only the front part of the lower three is visible, so their content is there. */
+.meera { --who: #ff8fb1; }
+.asha { --who: #2fc6b0; }
+.agent { --who: var(--sarvam); }
+
+.top { display: flex; align-items: center; gap: calc(9 * var(--u)); height: calc(68 * var(--u)); padding: 0 calc(26 * var(--u)); border-bottom: calc(1 * var(--u)) solid #30363d; background: var(--bar); }
+.top b { font: 700 calc(24 * var(--u)) var(--head); margin-right: calc(18 * var(--u)); }
+.top i { display: grid; place-items: center; width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; background: var(--who); color: #010409; font: 700 calc(16 * var(--u)) var(--body); }
+.top .agent { border-radius: calc(9 * var(--u)); margin-left: calc(10 * var(--u)); }
+.app { position: relative; padding: calc(62 * var(--u)) calc(70 * var(--u)); }
+.page .title { font: 700 calc(58 * var(--u))/1 var(--head); letter-spacing: -0.03em; }
+.button { display: inline-block; margin-top: calc(26 * var(--u)); padding: calc(10 * var(--u)) calc(18 * var(--u)); border-radius: calc(9 * var(--u)); background: #2b323a; color: #858e99; font-size: calc(22 * var(--u)); font-weight: 600; }
+.bubble { position: absolute; left: calc(190 * var(--u)); top: calc(206 * var(--u)); }
+.bubble > span:last-child { display: block; margin: calc(8 * var(--u)) 0 0 calc(30 * var(--u)); padding: calc(16 * var(--u)) calc(24 * var(--u)); border-radius: calc(6 * var(--u)) calc(20 * var(--u)) calc(20 * var(--u)); background: #fff; color: #0d1117; font-size: calc(40 * var(--u)); font-weight: 600; line-height: 1.2; }
+.cursor { display: inline-flex; align-items: flex-start; }
+.cursor svg { width: calc(34 * var(--u)); fill: var(--who); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
+.cursor b { margin: calc(20 * var(--u)) 0 0 calc(-4 * var(--u)); padding: calc(3 * var(--u)) calc(12 * var(--u)); border-radius: calc(9 * var(--u)); background: var(--who); color: #010409; font-size: calc(20 * var(--u)); line-height: 1.4; }
+
+.strip { position: absolute; left: calc(44 * var(--u)); right: calc(44 * var(--u)); bottom: calc(28 * var(--u)); height: calc(160 * var(--u)); opacity: var(--open); }
+.strip small { color: var(--who); font-size: calc(24 * var(--u)); font-weight: 600; }
+.task .strip p { font-size: calc(38 * var(--u)); font-weight: 600; line-height: 1.2; margin-top: calc(6 * var(--u)); letter-spacing: -0.01em; }
+.code pre { font: 500 calc(24 * var(--u))/calc(33 * var(--u)) ui-monospace, "JetBrains Mono", "Noto Sans Mono", monospace; }
+.code code { font: inherit; }
+.code :is(span, del, ins) { text-decoration: none; }
+.code code > * { display: block; width: calc(520 * var(--u)); padding: 0 calc(12 * var(--u)); border-left: calc(4 * var(--u)) solid transparent; }
+.code del { background: rgb(255 107 94 / 0.16); border-color: #ff6b5e; }
+.code ins { background: rgb(47 198 176 / 0.17); border-color: #2fc6b0; }
+.code .cursor { position: absolute; left: calc(376 * var(--u)); top: calc(84 * var(--u)); }
+.code .cursor b { white-space: nowrap; }
+.code .cursor b { font-size: calc(20 * var(--u)); }
+.site .strip .button { margin-top: calc(20 * var(--u)); transform-origin: 0 0; }
+
+/* The drawing on the demo page. */
+.rain { position: absolute; right: calc(34 * var(--u)); top: calc(56 * var(--u)); width: calc(270 * var(--u)); }
+.comment .rain { top: calc(150 * var(--u)); }
+.site .rain { top: calc(290 * var(--u)); }
+.rain .cloud { fill: #262d36; }
+.rain .drops { stroke: #56606c; stroke-width: 5; stroke-linecap: round; }
+.rain .far { fill: #161b22; }
+.rain .near { fill: #1f262e; }
+
+/* Approve. The line starts under the button, falls through the layers and ends at the button on the page. */
+.approve {
+  position: absolute;
+  left: calc(608 * var(--u));
+  top: calc(96 * var(--u));
+  width: calc(182 * var(--u));
+  height: calc(62 * var(--u));
+  border: calc(2 * var(--u)) solid var(--action);
+  border-radius: calc(12 * var(--u));
+  background: var(--action);
+  color: var(--on-action);
+  font: 700 calc(29 * var(--u)) var(--body);
+  cursor: pointer;
+  transition: opacity 150ms var(--ease);
+}
+.approve::after { content: ""; position: absolute; inset: calc(-12 * var(--u)); } /* A larger place to press. */
+.approve:hover { opacity: 0.88; }
+.approve:active { opacity: 0.7; } /* No transform here: in a tilted layer, Chrome then misses the end of the click. */
+.approve:focus-visible { outline: calc(4 * var(--u)) solid #fff; outline-offset: calc(4 * var(--u)); }
+[data-approved="true"] .approve { background: transparent; color: #f0f6fc; }
+
+.scene { --line: calc(7 * var(--u)); --wire-x: calc(700 * var(--u)); }
+.code { --wire-y: calc(var(--h) - 44 * var(--u)); --wire-to: calc(564 * var(--u)); }
+.site { --wire-y: calc(var(--h) - 74 * var(--u)); --wire-to: calc(238 * var(--u)); }
+.wire {
+  /* How far this layer is below the one above it, along the 3D axis. */
+  --rise: calc(var(--t) + 2 * var(--u) / sin(var(--tilt-open)) + var(--gap) / (var(--size-open) * sin(var(--tilt-open))));
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.wire i { position: absolute; left: 0; top: 0; background: var(--action); opacity: var(--open); transition: transform 400ms var(--ease); }
+.wire .fall { width: var(--line); height: var(--rise); transform-origin: 0 0; transform: translate3d(var(--wire-x), var(--wire-y), var(--rise)) rotateX(-90deg) scaleY(0); }
+.wire .run { width: calc(var(--wire-x) - var(--wire-to) + var(--line)); height: var(--line); transform-origin: 100% 0; transform: translate3d(var(--wire-to), calc(var(--wire-y) - var(--line) / 2), 1px) scaleX(0); }
+[data-approved="true"] .fall { transform: translate3d(var(--wire-x), var(--wire-y), var(--rise)) rotateX(-90deg) scaleY(1); }
+[data-approved="true"] .run { transform: translate3d(var(--wire-to), calc(var(--wire-y) - var(--line) / 2), 1px) scaleX(1); }
+
+/* The order of the movement. Undo runs it from the end to the start. */
+.code ins { opacity: 0.5; transition: opacity 400ms var(--ease); }
+[data-approved="true"] .code ins { opacity: 1; }
+.scene .button { transition: opacity 400ms var(--ease), transform 400ms var(--ease); }
+.site .new { left: 0; top: calc(58 * var(--u)); }
+.comment .new { left: calc(70 * var(--u)); top: calc(120 * var(--u)); }
+.new { position: absolute; transform-origin: 0 0; padding: calc(16 * var(--u)) calc(28 * var(--u)); background: var(--action); color: var(--on-action); opacity: 0; transform: scale(0.72); }
+[data-approved="true"] .page .button { opacity: 0; }
+[data-approved="true"] .new { opacity: 1; transform: none; }
+[data-approved="true"] .code .run { transition-delay: 300ms; }
+[data-approved="true"] .code ins { transition-delay: 500ms; }
+[data-approved="true"] .site .fall { transition-delay: 600ms; }
+[data-approved="true"] .site .run { transition-delay: 900ms; }
+[data-approved="true"] .button { transition-delay: 1200ms; }
+[data-approved="false"] .site .run { transition-delay: 100ms; }
+[data-approved="false"] .site .fall { transition-delay: 300ms; }
+[data-approved="false"] .code :is(ins, .run) { transition-delay: 500ms; }
+[data-approved="false"] .code .fall { transition-delay: 700ms; }
+
+/* The upper part of a layer. The layer above hides it until the layer turns. */
+.head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(6 * var(--u)) calc(16 * var(--u)); padding: calc(56 * var(--u)) calc(44 * var(--u)); font-size: calc(26 * var(--u)); }
+.head i { display: grid; place-items: center; width: calc(52 * var(--u)); height: calc(52 * var(--u)); border-radius: 50%; background: var(--who); color: #010409; font: 700 calc(24 * var(--u)) var(--body); }
+.head p { grid-column: 1 / 3; margin-top: calc(14 * var(--u)); color: #c3cad3; font-size: calc(34 * var(--u)); }
+.file b { display: block; padding: calc(20 * var(--u)) calc(44 * var(--u)); border-bottom: 1px solid #30363d; background: var(--bar); font-size: calc(24 * var(--u)); font-weight: 600; }
+.file pre { padding: calc(40 * var(--u)) calc(60 * var(--u)); color: #9ca5b0; }
+.sitebar { display: flex; gap: calc(34 * var(--u)); padding: calc(38 * var(--u)) calc(44 * var(--u)); color: #9ca5b0; font-size: calc(24 * var(--u)); }
+.sitebar b { margin-right: auto; color: #f0f6fc; font: 700 calc(28 * var(--u)) var(--head); }
+
+/* Phones and upright tablets: the layers lie below each other with less tilt. */
+@media (max-width: 700px), (max-width: 1100px) and (max-aspect-ratio: 1) {
+  .stage { --view: max(100svh, 780px); height: var(--view); }
+  .track { height: calc(var(--length) * 100svh + max(100svh, 780px)); }
+  .scene {
+    --phone: 1;
+    --u: min(0.094vw, 0.0435svh);
+    --h: calc(376 * var(--u));
+    --t: calc(40 * var(--u));
+    --tilt-open: 32deg;
+    --spin-open: -7deg;
+    --size-closed: 1.75;
+    --size-open: 1;
+    --x-closed: 86vw;
+    --y-closed: calc(var(--view) - 150px);
+    --x-open: 50vw;
+    --y-open: calc(92px + 235 * var(--u));
+    --gap: calc(470 * var(--u));
+    --size-focus: 1;
+    --x-focus: 50vw;
+    --y-focus: calc(var(--view) * 0.5);
+    --split: calc(var(--view) * 0.41);
+    --at-x: 0.62;
+    --at-y: 0.5;
+    --mid: calc(var(--view) / 2);
+  }
+  .demo { top: 28px; right: auto; bottom: auto; left: calc(var(--side) - 8px); padding: 4px 8px; border-radius: 6px; background: var(--page); opacity: var(--open); }
+  .about { top: 0; width: auto; right: var(--side); transform: translateY(calc(var(--y-open) - 246 * var(--u) + var(--i) * (var(--gap) + var(--t) * 0.55))); }
+  .about h2 { font-size: 17px; letter-spacing: 0; }
+  .about h2::before { width: 10px; height: 10px; margin-right: 8px; }
+  .about p { opacity: 0; }
+  .head, .file, .sitebar { display: none; }
+
+  .app { padding: calc(40 * var(--u)) calc(44 * var(--u)); }
+  .page .title { font-size: calc(66 * var(--u)); }
+  .button { font-size: calc(34 * var(--u)); }
+  .bubble { left: calc(236 * var(--u)); top: calc(112 * var(--u)); }
+  .bubble br { display: none; }
+  .bubble > span:last-child { font-size: calc(46 * var(--u)); }
+  .strip { inset: calc(36 * var(--u)) calc(44 * var(--u)); height: auto; }
+  .strip small { font-size: calc(38 * var(--u)); }
+  .task .strip p { font-size: calc(62 * var(--u)); }
+  .code pre { font-size: calc(38 * var(--u)); line-height: calc(60 * var(--u)); }
+  .code code > * { width: calc(640 * var(--u)); }
+  .code .cursor { left: calc(560 * var(--u)); top: calc(196 * var(--u)); }
+  .code .cursor b { font-size: calc(32 * var(--u)); }
+  .comment .rain { top: calc(8 * var(--u)); right: calc(30 * var(--u)); width: calc(200 * var(--u)); }
+  .site .rain { top: calc(56 * var(--u)); right: calc(44 * var(--u)); width: calc(250 * var(--u)); }
+  .approve { left: calc(586 * var(--u)); top: calc(198 * var(--u)); width: calc(286 * var(--u)); height: calc(106 * var(--u)); border-radius: calc(20 * var(--u)); font-size: calc(46 * var(--u)); }
+  .scene { --line: calc(9 * var(--u)); --wire-x: calc(800 * var(--u)); }
+  .code { --wire-y: calc(186 * var(--u)); --wire-to: calc(684 * var(--u)); }
+  .site { --wire-y: calc(170 * var(--u)); --wire-to: calc(290 * var(--u)); }
+  .site .new { top: calc(66 * var(--u)); }
+  .comment .new { left: calc(44 * var(--u)); top: calc(106 * var(--u)); }
+  .new { padding: calc(18 * var(--u)) calc(40 * var(--u)); }
+  .cursor b { font-size: calc(32 * var(--u)); }
+}
+
+/* Very low screens have no space for the text below the names. */
+@media (max-height: 560px) { .about p { display: none; } }
+
+/* No movement: the headline, and below it a still picture of the open layers. */
+@media (prefers-reduced-motion: reduce) {
+  .track { height: auto; }
+  .stage { position: static; height: auto; min-height: 0; padding-bottom: 0; }
+  .scene * { transition: none !important; }
+  .scene { --open: 1; position: relative; inset: auto; height: 100svh; min-height: 640px; margin: 0 calc(var(--side) * -1); }
+  .slab, .ground { will-change: auto; }
+}
