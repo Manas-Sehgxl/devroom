@@ -29,6 +29,12 @@ export function First({ team }: { team: boolean }) {
           <small>Early version, for Windows, Linux and macOS</small>
           {team && <Team people={[{ who: "asha", name: "Asha" }]} />}
         </div>
+        <p className="cue" aria-hidden="true">
+          Scroll to open the window
+        </p>
+        <a className="skip" href="#examples">
+          Skip the demo
+        </a>
         <Scene approved={approved} approve={approve} />
         {/* The next headline. It is in the window, and the camera flies to it. */}
         <div className="arrive">
@@ -36,6 +42,7 @@ export function First({ team }: { team: boolean }) {
           <p>Three comments from our example room, and the tasks that Sarvam wrote from them. You can read comments and tasks in the language that you choose.</p>
         </div>
       </div>
+      <span id="examples" />
     </section>
   );
 }

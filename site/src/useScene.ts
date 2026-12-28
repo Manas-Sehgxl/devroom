@@ -57,6 +57,9 @@ export function useScene(approve: (yes: boolean) => void) {
 
     const scene = one(".scene");
     const say = one(".say");
+    const more = all(".say > :not(h1)");
+    const cue = one(".cue");
+    const skip = one(".skip");
     const ground = one(".ground");
     const demo = one(".demo");
     const arrive = one(".arrive");
@@ -103,7 +106,12 @@ export function useScene(approve: (yes: boolean) => void) {
 
       fade(say, 1 - s.start * 5);
       put(say, "transform", `translateY(${px(s.start * -60)})`);
-      put(say, "visibility", s.start < 0.2 ? "" : "hidden"); // Nobody can click or focus a link that they cannot see.
+      // Nobody can click or focus a link that they cannot see. The headline stays, for screen readers.
+      for (const e of more) put(e, "visibility", s.start < 0.2 ? "" : "hidden");
+      fade(cue, 1 - s.start * 8);
+      const during = Math.min(s.start * 4 - 0.8, 1 - fly * 4);
+      fade(skip, during);
+      put(skip, "visibility", during > 0 ? "" : "hidden");
       fade(demo, m.phone ? open : 1 - fly * 4);
       fade(bubble, 1 - s.done);
       fade(face, 5 - fly * 6);

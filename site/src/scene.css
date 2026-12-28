@@ -273,7 +273,7 @@
     --at-y: 0.5;
     --mid: calc(var(--view) / 2);
   }
-  .demo { top: 28px; right: auto; bottom: auto; left: calc(var(--side) - 8px); padding: 4px 8px; border-radius: 6px; background: var(--page); opacity: var(--open); }
+  .demo { top: auto; right: auto; bottom: calc(var(--view) - 100svh + 12px); left: calc(var(--side) - 8px); padding: 4px 8px; border-radius: 6px; background: var(--page); opacity: var(--open); }
   .about { top: 0; width: auto; right: var(--side); transform: translateY(calc(var(--y-open) - 246 * var(--u) + var(--i) * (var(--gap) + var(--t) * 0.55))); }
   .about h2 { font-size: 17px; letter-spacing: 0; }
   .about h2::before { width: 10px; height: 10px; margin-right: 8px; }

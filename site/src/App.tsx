@@ -15,6 +15,7 @@ export function App() {
           Devroom
         </a>
         <nav aria-label="Main">
+          <a href="#install">Install</a>
           <a href={repo}>GitHub</a>
           <button className="theme" type="button" aria-pressed={team} aria-label="Moving cursors and people" title={team ? "Stop the moving cursors and people" : "Start the moving cursors and people"} onClick={() => setTeam(!team)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">

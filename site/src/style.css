@@ -42,7 +42,8 @@ body { background: var(--page); color: var(--ink); font: 18px/1.55 var(--body); 
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
 
-.bar { position: absolute; z-index: 10; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 22px var(--side); }
+.bar { position: fixed; z-index: 10; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; height: 68px; padding: 0 var(--side); background: var(--page); }
+html { scroll-padding-top: 68px; }
 .logo { font: 700 22px var(--head); text-decoration: none; }
 .bar nav { display: flex; align-items: center; gap: 20px; }
 .theme { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
@@ -53,6 +54,12 @@ a { color: inherit; }
 .track { height: calc((var(--length) + 1) * 100svh); }
 .stage { position: sticky; top: 0; height: 100svh; min-height: 620px; padding: clamp(96px, 14vh, 150px) var(--side) 40px; overflow: hidden; }
 .say { width: min(100%, 700px); }
+h1 { pointer-events: none; }
+/* The place where the flight ends. "Skip the demo" goes there. */
+.track { position: relative; }
+#examples { position: absolute; bottom: 0; height: 100svh; scroll-margin-top: -68px; }
+.cue, .skip { position: absolute; z-index: 9; left: var(--side); bottom: 26px; font-size: 15px; font-weight: 600; color: var(--soft); }
+.skip { bottom: 12px; padding: 14px 0; opacity: 0; text-underline-offset: 4px; }
 ::selection { background: var(--action); color: var(--on-action); }
 h1 { font: 700 clamp(56px, min(7.4vw, 12vh), 124px)/0.95 var(--head); letter-spacing: -0.04em; }
 h1 span { display: block; text-wrap: balance; } /* Each sentence starts on its own line. */
@@ -65,6 +72,9 @@ h1 span { display: block; text-wrap: balance; } /* Each sentence starts on its o
   .stage { padding-top: 104px; }
   h1 { font-size: clamp(44px, 14.3vw, 64px); }
   .say p { margin: 22px 0; }
+  .bar nav { gap: 14px; }
+  .cue { display: none; } /* The window at the lower edge shows that there is more. */
+  .skip { left: auto; right: calc(var(--side) - 8px); bottom: calc(var(--view) - 100svh + 2px); padding: 10px 8px; background: var(--page); border-radius: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
@@ -240,4 +250,6 @@ footer { padding-top: clamp(72px, 12vh, 130px); overflow: clip; background: var(
   .change .lines > div > span { width: 2.6em; padding-right: 0.8em; }
 }
 /* Low screens, such as a phone on its side: Download must stay on the first screen. */
+@media (max-height: 700px) { .cue { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cue, .skip, #examples { display: none; } }
 @media (max-height: 560px) { .stage { padding-top: 76px; } h1 { font-size: 40px; } .say p { margin-top: 14px; font-size: 16px; line-height: 1.4; } .get { margin-top: 14px; padding-block: 10px; } }

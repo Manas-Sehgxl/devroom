@@ -62,7 +62,7 @@ export const Change = () => (
     <div className="name">scroll.js</div>
     <div className="lines">
       {lines.map(([n, kind, code], i) => (
-        <div key={i} className={kind} data-point={kind.startsWith("fresh") ? "" : undefined}>
+        <div key={i} className={kind} data-point={n === 5 ? "" : undefined}>
           <span>{n}</span>
           <code>{kind === "note" ? code : paint(code)}</code>
         </div>
