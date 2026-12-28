@@ -52,7 +52,7 @@ export function Inside({ team }: { team: boolean }) {
         </ul>
       </section>
 
-      <section className="control">
+      <section className="control" id="control">
         <h2 data-point>No agent starts until you say so.</h2>
         <div className="steps">
           <figure>
@@ -78,7 +78,7 @@ export function Inside({ team }: { team: boolean }) {
         </div>
       </section>
 
-      <section className="notes">
+      <section className="notes" id="notes">
         <Requests />
         <div>
           <h2 data-point>
@@ -91,7 +91,7 @@ export function Inside({ team }: { team: boolean }) {
         </div>
       </section>
 
-      <section className="leaves">
+      <section className="leaves" id="leaves">
         <h2 data-point>What leaves your computer, and what stays.</h2>
         <dl>
           <div>

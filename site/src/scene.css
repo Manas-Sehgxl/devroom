@@ -250,6 +250,8 @@
 /* Phones and upright tablets: the layers lie below each other with less tilt. */
 @media (max-width: 700px), (max-width: 1100px) and (max-aspect-ratio: 1) {
   .stage { --view: max(100svh, 780px); height: var(--view); }
+  :root { --way: 165deg; }
+  :root:not([data-theme="light"]) { --night: linear-gradient(rgb(8 10 14 / 0.82), rgb(8 10 14 / 0.6)); }
   .track { height: calc(var(--length) * 100svh + max(100svh, 780px)); }
   .scene {
     --phone: 1;

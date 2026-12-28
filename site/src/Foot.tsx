@@ -1,5 +1,5 @@
 import { repo } from "./App";
-import { Crowd } from "./Crowd";
+import { Word } from "./Word";
 
 const docs = [
   ["Architecture", "architecture"],
@@ -29,12 +29,12 @@ export function Foot({ moves }: { moves: boolean }) {
             <a href={`${repo}/blob/main/LICENSE`}>MIT license</a>
           </nav>
           <p>
-            An entry for the <a href="https://www.sarvam.ai/year-end-hackathon">Sarvam Year-End Hackathon</a>. The people are <a href="https://www.openpeeps.com">Open Peeps</a> by Pablo
-            Stanley.
+            An entry for the <a href="https://www.sarvam.ai/year-end-hackathon">Sarvam Year-End Hackathon</a>.
+            <span className="hint"> The word below is a demo: click a letter to break it, and the team repairs it.</span>
           </p>
         </div>
       </div>
-      <Crowd moves={moves} />
+      <Word moves={moves} />
     </footer>
   );
 }
