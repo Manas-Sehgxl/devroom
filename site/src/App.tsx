@@ -16,7 +16,7 @@ export function App() {
         </a>
         <nav aria-label="Main">
           <a href={repo}>GitHub</a>
-          <button className="theme" type="button" aria-pressed={team} aria-label="Moving cursors" title={team ? "Hide the moving cursors" : "Show the moving cursors"} onClick={() => setTeam(!team)}>
+          <button className="theme" type="button" aria-pressed={team} aria-label="Moving cursors and people" title={team ? "Stop the moving cursors and people" : "Start the moving cursors and people"} onClick={() => setTeam(!team)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 4l14 7-6 2-2.5 6z" />
               {!team && <path d="M4 20L20 4" />}
@@ -29,7 +29,7 @@ export function App() {
         <First team={team} />
         <Inside team={team} />
       </main>
-      <Foot />
+      <Foot moves={team} />
     </>
   );
 }
