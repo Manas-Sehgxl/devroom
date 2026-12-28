@@ -31,9 +31,13 @@ function pose(m: Measures, s: Moment, grow: number, width: number) {
   const size = size0 * grow ** s.fly; // Each step makes the window larger by the same factor, like a camera at a constant speed.
   const [px, py] = seen(size0, tilt0, spin0);
   const [qx, qy] = seen(size, tilt, spin);
+  const atX = mix(x0 + px, width / 2, s.fly);
+  const atY = mix(y0 + py, m.mid, s.fly);
   return {
-    x: mix(x0 + px, width / 2, s.fly) - qx,
-    y: mix(y0 + py, m.mid, s.fly) - qy,
+    atX, // The point that the camera goes to.
+    atY,
+    x: atX - qx,
+    y: atY - qy,
     size,
     tilt,
     spin,
@@ -55,6 +59,7 @@ export function useScene(approve: (yes: boolean) => void) {
     const say = one(".say");
     const ground = one(".ground");
     const demo = one(".demo");
+    const arrive = one(".arrive");
     const bubble = one(".bubble");
     const face = one(".comment .face");
     const light = one(".comment .light");
@@ -82,13 +87,14 @@ export function useScene(approve: (yes: boolean) => void) {
 
     let m = {} as Measures;
     let width = 0;
-    let grow = 1; // How much the window must grow until its screen covers the stage.
+    let grow = 1; // How much the window grows in the flight. Its edges leave the stage before the end, so that only the next headline is there.
     const measure = () => {
       const css = getComputedStyle(scene);
       for (const n of names) m[n] = parseFloat(css.getPropertyValue("--" + n));
       width = scene.clientWidth;
+      arrive.style.transformOrigin = `50% ${m.mid}px`;
       const cover = (stage: number, side: number, at: number) => stage / 2 / (side * Math.min(at, 1 - at));
-      grow = (1.08 * Math.max(cover(width, m.w, m["at-x"]), cover(scene.clientHeight, m.h, m["at-y"]))) / m["size-closed"];
+      grow = ((m.phone ? 1.5 : 2) * Math.max(cover(width, m.w, m["at-x"]), cover(scene.clientHeight, m.h, m["at-y"]))) / m["size-closed"];
     };
 
     const show = (s: Moment) => {
@@ -103,6 +109,13 @@ export function useScene(approve: (yes: boolean) => void) {
       fade(face, 5 - fly * 6);
       for (const e of content) fade(e, m.phone ? 1 - fly * 4 : 1);
       fade(light, 1 - fly * 4);
+      // The next headline lies on the screen of the window. It has its final size and place when the flight ends.
+      fade(arrive, fly * 5 - 1.4);
+      put(
+        arrive,
+        "transform",
+        `translate(${px(p.atX - width / 2)}, ${px(p.atY - m.mid)}) scale(${(grow ** (fly - 1)).toFixed(4)}) rotateX(${p.tilt.toFixed(3)}deg) rotateZ(${p.spin.toFixed(3)}deg)`,
+      );
       fade(ground, 1 - focus * 2 - fly * 4);
       put(
         ground,
@@ -166,6 +179,7 @@ export function useScene(approve: (yes: boolean) => void) {
       if (still.matches) {
         for (const [e, had] of written) for (const style in had) e.style.removeProperty(style);
         written.clear();
+        arrive.style.transformOrigin = "";
         return;
       }
       measure();

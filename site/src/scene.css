@@ -130,7 +130,7 @@
   --split: 55vh;
   /* The camera flies to this empty part of the window. */
   --at-x: 0.5;
-  --at-y: 0.86;
+  --at-y: 0.72;
   --mid: max(50vh, 310px);
 }
 .demo { position: absolute; right: var(--side); bottom: 26px; z-index: 9; font-weight: 600; font-size: 15px; color: var(--soft); }

@@ -20,16 +20,16 @@ export function Install() {
   };
   return (
     <section className="install" id="install">
-      <h2>Install Devroom.</h2>
+      <h2 data-point>Install Devroom.</h2>
       <h3>Windows</h3>
       <div className="windows">
-        <a className="get" href={`${repo}/releases/latest/download/DevroomSetup.exe`}>
+        <a className="get" data-point href={`${repo}/releases/latest/download/DevroomSetup.exe`}>
           Download DevroomSetup.exe
         </a>
         <p>The file has no paid signature yet, so Windows can show a warning. Choose “More info”, then “Run anyway”.</p>
       </div>
       <h3>Linux and macOS</h3>
-      <div className="command">
+      <div className="command" data-point>
         <code ref={code}>
           curl -fsSL <span>{script}</span> | sh
         </code>

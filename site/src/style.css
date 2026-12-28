@@ -69,21 +69,78 @@ h1 span { display: block; text-wrap: balance; } /* Each sentence starts on its o
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* The sections after the scene. In both themes they have the colors of the window. */
-.inside { --ink: #f0f6fc; --soft: #a3abb5; color: var(--ink); --over: 34svh; position: relative; z-index: 2; margin-top: calc(var(--over) * -1); background: linear-gradient(transparent var(--over), var(--face) 0); }
-/* The first headline comes up while the flight ends, so its section starts above the end of the stage. */
+.inside { --ink: #f0f6fc; --soft: #a3abb5; color: var(--ink); --over: 18svh; position: relative; z-index: 2; margin-top: calc(var(--over) * -1); background: linear-gradient(transparent var(--over), var(--face) 0); }
 .inside section { padding: clamp(80px, 13vh, 150px) var(--side); }
-.inside section:first-child { padding-top: 9svh; }
-.inside h2 { font: 700 clamp(40px, 5.4vw, 84px)/1 var(--head); letter-spacing: -0.035em; text-wrap: balance; }
-@media (prefers-reduced-motion: reduce) { .inside { --over: 0px; } .inside section:first-child { padding-top: 16vh; } }
+.inside section:first-child { padding-top: 0; }
+/* The headline that the camera flies to. useScene.ts moves it. */
+.arrive { position: absolute; z-index: 5; inset: 0; display: grid; align-content: center; padding: 0 var(--side); color: #f0f6fc; opacity: 0; pointer-events: none; }
+.arrive p { max-width: 36em; margin-top: 26px; color: #a3abb5; }
+.inside h2, .arrive h2 { font: 700 clamp(40px, 5.4vw, 84px)/1 var(--head); letter-spacing: -0.035em; text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { .inside { --over: 0px; } .inside section:first-child { padding-top: 48px; } .arrive { position: static; padding: 96px 0 0; color: var(--ink); opacity: 1; } .arrive p { color: var(--soft); } }
 .inside, footer { --line: rgb(128 140 155 / 0.26); --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .inside h3 { font: 700 22px/1.3 var(--head); }
-.inside section > .lead { max-width: 36em; margin-top: 26px; color: var(--soft); }
-.inside img { display: block; width: 100%; height: auto; border: 1px solid #30363d; border-radius: 12px; }
+
+/* Parts of the Devroom window, with the colors of the app. */
+.panel { overflow: hidden; border: 1px solid #30363d; border-radius: 12px; background: #0d1117; color: #d1d7e0; font-size: 16px; line-height: 1.45; }
+.inside .panel :is(p, h4) { max-width: none; margin: 0; color: inherit; }
+.panel .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; font-weight: 600; }
+.panel .buttons > span, .panel .edit { padding: 8px 14px; border-radius: 7px; white-space: nowrap; }
+.panel .edit { background: #2b323a; color: #f0f6fc; font-weight: 600; }
+.ask { padding: 18px 20px 20px; border-color: #4b4183; background: #1f1c33; color: #c6bfe6; }
+.ask .from { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ask .from i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #ff8fb1; color: #010409; font: 700 14px var(--body); }
+.ask .from b { color: #fff; }
+.ask .from span { margin-left: auto; font-size: 14px; }
+.ask em { display: block; margin-top: 14px; color: var(--sarvam); font-style: normal; font-weight: 600; }
+.ask strong { display: block; color: #fff; font-size: 18px; line-height: 1.35; }
+.ask .send { background: #a996ff; color: #120c2b; font-weight: 700; }
+.ask .buttons .edit { background: #3a3650; }
+.change .what { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 18px; border-bottom: 1px solid #30363d; }
+.change .what b { display: block; color: #fff; }
+.change .what small { font-size: 14px; }
+.change .what small::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; background: var(--sarvam); }
+.change .name { padding: 8px 18px; background: #151b23; font-size: 14px; font-weight: 600; }
+.change .lines { padding: 10px 0 16px; font: clamp(13px, 0.98vw, 17px)/1.75 var(--mono); }
+.change .lines > div { display: flex; border-left: 3px solid transparent; }
+.change .lines > div > span { flex: none; width: 3.2em; padding-right: 1.2em; text-align: right; color: #7d8590; }
+.change code { font: inherit; }
+.change .in code { padding-left: 2ch; }
+.change .note { color: #8b949e; font-style: italic; }
+.change .old { border-color: #ff7b72; background: #2d1a1d; }
+.change .fresh { border-color: #3fd0b4; background: #0d2a29; }
+.change .text { color: #b9e38f; }
+.change .number { color: #ffab70; }
+.requests { padding: clamp(18px, 2vw, 28px); font-size: 17px; }
+.requests h4 { padding-bottom: 8px; color: #fff; font: 700 22px/1.3 var(--head); }
+.request { display: flex; gap: 16px; padding: 15px 0; border-bottom: 1px solid #30363d; }
+.request:nth-last-child(2) { border: 0; }
+.request svg { flex: none; width: 21px; height: 21px; margin-top: 2px; fill: var(--sarvam); }
+.request path { fill: none; stroke: #0d1117; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.inside .request p { width: fit-content; color: #f0f6fc; }
+.request span { display: inline-block; margin-top: 7px; padding: 3px 11px; border-radius: 6px; background: #45291a; color: #ffc6a3; font-size: 15px; font-weight: 500; }
+.inside .panel small { margin-top: 5px; color: #9ca5b0; }
+.requests .add { background: var(--sarvam); color: #1d0d02; font-weight: 700; }
+.requests .buttons { justify-content: space-between; margin-top: 8px; }
+
+/* The cursors that go around. */
+.team { position: absolute; z-index: 3; inset: 0; pointer-events: none; }
+.team .cursor svg { width: 24px; }
+.team .cursor b { margin: 14px 0 0 -3px; padding: 2px 9px; border-radius: 7px; font-size: 15px; }
+.team .frame, .team .walk { position: absolute; top: 0; left: 0; opacity: 0; }
+.team .frame { border: 2px solid var(--who); border-radius: 9px; transition: opacity 150ms var(--ease); }
+.team .walk { transition: transform 900ms var(--ease), opacity 400ms var(--ease); will-change: transform; white-space: nowrap; }
+.asha { --who: #2fc6b0; }
+.meera { --who: #ff8fb1; }
+.karthik { --who: #a996ff; }
+.sarvam-agent { --who: #ff9152; }
+[data-point]:is(h1 span, h2, dt) { width: fit-content; }
+.say, .inside { position: relative; }
+.inside { overflow-x: clip; }
 .inside small { font-size: 15px; color: var(--soft); }
 .inside a:not(.get) { text-underline-offset: 4px; }
 
 /* Comments and tasks, as large type. */
-.words ul { margin-top: clamp(56px, 9vh, 96px); padding: 0; list-style: none; }
+.words ul { padding: 0; list-style: none; }
 .words li { display: grid; grid-template-columns: 5fr 7fr; gap: 24px 6vw; padding: 40px 0 48px; border-top: 1px solid var(--line); }
 .words li p { margin: 12px 0 18px; font: 600 clamp(27px, 2.7vw, 42px)/1.16 var(--head); letter-spacing: -0.02em; text-wrap: pretty; }
 .words li div:first-child p { color: var(--soft); font-weight: 400; }
@@ -115,7 +172,7 @@ h1 span { display: block; text-wrap: balance; } /* Each sentence starts on its o
 .leaves dd p { max-width: 38em; }
 .leaves dd p + p { margin-top: 14px; color: var(--soft); }
 .leaves code { font: 0.9em var(--mono); }
-.inside section.leaves > .lead { margin-top: 0; padding-top: 34px; max-width: none; border-top: 1px solid var(--line); color: var(--ink); }
+.leaves > .lead { padding-top: 34px; border-top: 1px solid var(--line); }
 
 /* The command has the full width, because people copy it. */
 .install h2 + h3 { margin-top: clamp(48px, 8vh, 80px); }
@@ -142,12 +199,14 @@ footer nav a:hover { text-decoration-color: currentColor; }
 
 @media (max-width: 900px) {
   .steps, .notes, .after, .words li, .leaves dl > div { grid-template-columns: 1fr; }
-  .notes > div { order: -1; } /* The text explains the picture, so it comes first. */
+  .notes > div:last-child { order: -1; } /* The text explains the picture, so it comes first. */
 }
 @media (max-width: 700px) {
   .steps figure + figure figcaption { grid-template-columns: 1fr; }
   .command { flex-direction: column; align-items: stretch; padding: 16px; }
   .windows { flex-direction: column; align-items: start; }
+  .change .what { flex-direction: column; align-items: start; }
+  .change .lines > div > span { width: 2.6em; padding-right: 0.8em; }
 }
 /* Low screens, such as a phone on its side: Download must stay on the first screen. */
 @media (max-height: 560px) { .stage { padding-top: 76px; } h1 { font-size: 40px; } .say p { margin-top: 14px; font-size: 16px; line-height: 1.4; } .get { margin-top: 14px; padding-block: 10px; } }

@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import { Install } from "./Install";
+import { Approve, Change, Requests } from "./Panels";
+import { Team } from "./Team";
 
 const people = { Asha: "#2fc6b0", Karthik: "#a996ff", Meera: "#ff8fb1" };
 const agents = { "Sarvam agent": "#ff9152", "Claude Code": "#6cb2ff", Codex: "#b6f04c" };
@@ -16,15 +18,19 @@ const comments: { who: keyof typeof people; says: string; task: string; by: keyo
   },
 ];
 
+const walkers = [
+  { who: "meera", name: "Meera" },
+  { who: "sarvam-agent", name: "Sarvam agent" },
+  { who: "karthik", name: "Karthik" },
+];
+
 const dot = (color: string) => ({ "--dot": color }) as CSSProperties;
 
 // The sections after the scene. The camera is in the window now, so they have the color of its screen.
-export function Inside() {
+export function Inside({ team }: { team: boolean }) {
   return (
     <div className="inside">
-      <section className="words">
-        <h2>Write it the way you say it.</h2>
-        <p className="lead">Three comments from our example room, and the tasks that Sarvam wrote from them. You can read comments and tasks in the language that you choose.</p>
+      <section className="words" aria-labelledby="words">
         <ul>
           {comments.map((c) => (
             <li key={c.says}>
@@ -32,11 +38,11 @@ export function Inside() {
                 <span className="who" style={dot(people[c.who])}>
                   {c.who}
                 </span>
-                <p lang="hi-Latn">{c.says}</p>
+                <p lang="hi-Latn" data-point>{c.says}</p>
               </div>
               <div>
                 <span className="sarvam">Sarvam understood</span>
-                <p>{c.task}</p>
+                <p data-point>{c.task}</p>
                 <span className="by" style={dot(agents[c.by])}>
                   Done by {c.by}
                 </span>
@@ -47,20 +53,17 @@ export function Inside() {
       </section>
 
       <section className="control">
-        <h2>No agent starts until you say so.</h2>
+        <h2 data-point>No agent starts until you say so.</h2>
         <div className="steps">
           <figure>
-            <img src="./pictures/approve.webp" width="419" height="273" loading="lazy" alt="Meera’s comment with the task that Sarvam wrote, and the buttons Send to Sarvam, Edit and Dismiss." />
+            <Approve />
             <figcaption>
               <h3>Approve</h3>
               <p>A comment never starts an agent. Read the task, edit it if it is wrong, then send it to Sarvam, Claude Code or Codex.</p>
             </figcaption>
           </figure>
           <figure>
-            <picture>
-              <source media="(max-width: 700px)" srcSet="./pictures/change-small.webp" width="716" height="290" />
-              <img src="./pictures/change.webp" width="1079" height="483" loading="lazy" alt="Two lines of scroll.js that the Sarvam agent changed, old and new, with the button Undo the change." />
-            </picture>
+            <Change />
             <figcaption>
               <div>
                 <h3>Read</h3>
@@ -76,12 +79,9 @@ export function Inside() {
       </section>
 
       <section className="notes">
-        <picture>
-          <source media="(max-width: 700px)" srcSet="./pictures/notes-small.webp" width="528" height="726" />
-          <img src="./pictures/notes.webp" width="956" height="726" loading="lazy" alt="Five requests that Sarvam found in a picture of notes. Four of them have their element on the page." />
-        </picture>
+        <Requests />
         <div>
-          <h2>
+          <h2 data-point>
             <span>Your client sends notes. </span>
             <span>You get comments.</span>
           </h2>
@@ -92,10 +92,10 @@ export function Inside() {
       </section>
 
       <section className="leaves">
-        <h2>What leaves your computer, and what stays.</h2>
+        <h2 data-point>What leaves your computer, and what stays.</h2>
         <dl>
           <div>
-            <dt>Stays with you</dt>
+            <dt data-point>Stays with you</dt>
             <dd>
               <p>
                 Your Sarvam key. <code>.env</code> files, private keys, credential files and all files that start with a dot. <code>node_modules</code>, <code>.git</code>, lockfiles, build
@@ -105,14 +105,14 @@ export function Inside() {
             </dd>
           </div>
           <div>
-            <dt>Goes to your team</dt>
+            <dt data-point>Goes to your team</dt>
             <dd>
               <p>Everyone in the room sees comments, cursors and the text of the element under them. Only people who can edit get your source files.</p>
               <p>It is encrypted from computer to computer. The relay in the middle sees the room ID, IP addresses, times and sizes, but no names, comments or code.</p>
             </dd>
           </div>
           <div>
-            <dt>Goes to Sarvam</dt>
+            <dt data-point>Goes to Sarvam</dt>
             <dd>
               <p>If the host has a key: the comments, tasks and replies of everyone in the room. Also file names and the files that the Sarvam agent opens.</p>
               <p>
@@ -126,6 +126,7 @@ export function Inside() {
       </section>
 
       <Install />
+      {team && <Team people={walkers} />}
     </div>
   );
 }
