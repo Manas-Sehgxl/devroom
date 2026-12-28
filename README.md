@@ -2,15 +2,15 @@
 
 A shared room on top of the web app that your team builds. Everyone sees the same page, points at things, and says what to change the way they normally talk. [Sarvam](https://www.sarvam.ai) makes a clear task from it, and a coding agent does the work.
 
-![The Devroom window: rooms and files, a live app with cursors, and a task board. The Sarvam agent works on a button.](docs/screenshot.png)
+![Three people in one room. The Sarvam agent, Claude Code and Codex each work on a different part of the same page, each with its own color.](docs/screenshot.png)
 
 You see each change that an agent makes, and you can take it back:
 
-![The lines of style.css that the Sarvam agent changed, next to the task.](docs/change.png)
+![The lines of scroll.js that the Sarvam agent changed, next to the task.](docs/change.png)
 
-A photo of a client's notes becomes comments, each on the element that it is about:
+A picture of a client's notes becomes comments, each on the element that it is about:
 
-![Five requests that Sarvam found in a photo of notes, four of them with their element on the page.](docs/notes.png)
+![Five requests that Sarvam found in a picture of notes, four of them with their element on the page.](docs/notes.png)
 
 > This is an early version, and it changes each day. It is an entry for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 

@@ -126,7 +126,7 @@ export function outline(page: string): Target[] {
   const had = new Set<string>();
   for (const e of document.body.querySelectorAll<HTMLElement>("*")) {
     if (out.length >= 200) break;
-    if (e.localName === "devroom-layer" || e.closest("script,style,noscript,template") || (e.closest("svg") && e.localName !== "svg")) continue;
+    if (e.localName === "devroom-layer" || e.closest("script,style,noscript,template") || (e.closest("svg") && e.localName !== "svg" && !e.hasAttribute("aria-label"))) continue;
     if (!own(e) && !e.matches("img,input,select,textarea,button,a,[aria-label],[data-testid]")) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 4 || r.height < 4 || !e.checkVisibility()) continue;

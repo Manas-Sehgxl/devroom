@@ -2,7 +2,9 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import type { Person, Role, State } from "./types";
 import { act, ask, toast, useStore } from "./store";
-import { Avatar, colorOf, useAway } from "./ui";
+import { agentColor, Avatar, colorOf, useAway } from "./ui";
+
+const order = Object.keys(agentColor);
 
 const can: Record<Role, string> = { view: "Can view", comment: "Can comment", edit: "Can edit", host: "Host" };
 
@@ -25,7 +27,7 @@ export function Top({ s, invite, setInvite }: { s: State; invite: boolean; setIn
   const all = s.agents ?? [];
   const agents = all.filter((a) => a.state !== "idle"); // Idle agents need less space.
   const idle = all.filter((a) => a.state === "idle").sort((a, b) => Number(b.owner === s.me.id) - Number(a.owner === s.me.id));
-  const kinds = idle.filter((a, i) => idle.findIndex((b) => b.kind === a.kind) === i); // One picture for each kind.
+  const kinds = idle.filter((a, i) => idle.findIndex((b) => b.kind === a.kind) === i).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)); // One picture for each kind.
   return (
     <header className="top">
       <span className="logo">Devroom</span>
@@ -76,7 +78,7 @@ export function Top({ s, invite, setInvite }: { s: State; invite: boolean; setIn
           const file = a.file?.split("/").pop();
           const state = a.state === "editing" ? `Editing ${file || "code"}` : file ? `Reading ${file}` : "Thinking";
           return (
-            <div key={a.id} className="pp busy" title={a.file || a.name}>
+            <div key={a.id} className="pp busy" title={a.file || a.name} style={{ "--agent": colorOf(a.kind) } as React.CSSProperties}>
               <Avatar agent name={a.name} color={colorOf(a.kind)} />
               <span>
                 <b>{a.name}</b>

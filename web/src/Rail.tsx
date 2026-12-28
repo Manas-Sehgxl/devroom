@@ -5,7 +5,7 @@ import type { RoomEntry, State } from "./types";
 import { ask, quit, toast } from "./store";
 import { Avatar, useAway } from "./ui";
 
-const colors = ["#ff9152", "#2fc6b0", "#6cb2ff", "#ffd75e", "#a996ff", "#ff8fb1", "#9bd66b"];
+const colors = ["#2fc6b0", "#a996ff", "#ff8fb1", "#ffd75e", "#e58af0", "#d8c3a5"]; // Not the color of an agent.
 const hash = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 export const plural = (n: number, s: string) => `${n} ${n === 1 ? s : s === "person" ? "people" : s + "s"}`;
 

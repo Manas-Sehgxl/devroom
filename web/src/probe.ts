@@ -23,12 +23,12 @@ function start() {
     :host{all:initial}*{box-sizing:border-box}
     .c,.p,.b{position:absolute;left:0;top:0;will-change:transform;font:600 14px/1.3 Figtree,ui-sans-serif,system-ui,sans-serif}
     .c svg{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-    .l{position:absolute;left:18px;top:20px;width:max-content;max-width:280px;padding:4px 10px;border-radius:4px 11px 11px 11px;color:#0a1114;box-shadow:0 4px 14px -4px rgba(0,0,0,.45)}
+    .l{position:absolute;left:18px;top:20px;width:max-content;max-width:280px;padding:4px 10px;border-radius:4px 11px 11px 11px;color:#010409;box-shadow:0 4px 14px -4px rgba(0,0,0,.45)}
     .l p{margin:1px 0 3px;font-weight:500;font-size:15px;overflow-wrap:anywhere}
-    .s{position:absolute;left:18px;top:50px;width:max-content;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 10px;border-radius:9px;background:#e8eff0;color:#17252b;font-size:13px;box-shadow:0 4px 14px -4px rgba(0,0,0,.45)}
+    .s{position:absolute;left:18px;top:50px;width:max-content;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 10px;border-radius:9px;background:#f0f6fc;color:#0d1117;font-size:13px;box-shadow:0 4px 14px -4px rgba(0,0,0,.45)}
     .b{border:2px solid;border-radius:9px;transition:opacity .2s}
     .b:before{content:"";position:absolute;inset:0;background:currentColor;opacity:.08;border-radius:6px}
-    .p{pointer-events:auto;cursor:pointer;width:30px;height:30px;margin:-28px 0 0 -3px;padding:0;display:grid;place-items:center;border:2px solid #fff;border-radius:15px 15px 15px 4px;color:#0a1114;font-weight:700;box-shadow:0 4px 12px -2px rgba(0,0,0,.45);transition:scale .16s cubic-bezier(.2,.8,.2,1);transform-origin:0 100%}
+    .p{pointer-events:auto;cursor:pointer;width:30px;height:30px;margin:-28px 0 0 -3px;padding:0;display:grid;place-items:center;border:2px solid #fff;border-radius:15px 15px 15px 4px;color:#010409;font-weight:700;box-shadow:0 4px 12px -2px rgba(0,0,0,.45);transition:scale .16s cubic-bezier(.2,.8,.2,1);transform-origin:0 100%}
     .p:hover,.p.on{scale:1.18}.p:focus-visible{outline:3px solid #6cb2ff;outline-offset:2px}
   </style><div id=x></div>`;
   const layer = root.getElementById("x")!;
@@ -158,7 +158,10 @@ function start() {
   };
   const under = (e: PointerEvent | MouseEvent) => {
     const t = e.composedPath()[0];
-    return t instanceof Element && t !== document.documentElement && t !== host ? t : document.body;
+    if (!(t instanceof Element) || t === document.documentElement || t === host) return document.body;
+    // A person points at a drawing or at a named part of it, not at one of its lines.
+    const svg = t.closest("svg");
+    return svg && t !== svg ? (t.closest("svg [id], svg [aria-label]") ?? svg) : t;
   };
 
   let next: PointerEvent | null = null;

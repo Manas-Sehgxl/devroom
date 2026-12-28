@@ -149,7 +149,7 @@ func (a *app) inject(b []byte) []byte {
 func (a *app) wait(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusBadGateway)
-	fmt.Fprintf(w, `<!doctype html><title>Waiting</title><meta http-equiv=refresh content=2><body style="font:16px system-ui;background:#111b20;color:#a9b9be;display:grid;place-items:center;height:90vh"><p>Waiting for your dev server. Start it with <b>%s</b>.`, html.EscapeString(cmp.Or(a.h.project().Script, "its usual command")))
+	fmt.Fprintf(w, `<!doctype html><title>Waiting</title><meta http-equiv=refresh content=2><body style="font:16px system-ui;background:#0d1117;color:#9ca5b0;display:grid;place-items:center;height:90vh"><p>Waiting for your dev server. Start it with <b>%s</b>.`, html.EscapeString(cmp.Or(a.h.project().Script, "its usual command")))
 }
 
 func (a *app) ServeHTTP(w http.ResponseWriter, q *http.Request) {

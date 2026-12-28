@@ -1,8 +1,8 @@
 :root {
-  --page: #111b20;
-  --line: #22323a;
-  --text: #e8eff0;
-  --soft: #a9b9be;
+  --page: #0d1117;
+  --line: #30363d;
+  --text: #f0f6fc;
+  --soft: #9ca5b0;
   --in: #2fc6b0;
   --out: #8f7bf2;
 }
@@ -28,8 +28,8 @@ h2 { font-size: 22px; margin: 40px 0 10px; }
 .title p { color: var(--soft); }
 
 .send {
-  background: #22323a;
-  color: #5f727a;
+  background: #30363d;
+  color: #656c76;
   padding: 7px 12px;
   border-radius: 8px;
   font-size: 13px;
@@ -47,6 +47,6 @@ td { padding: 13px 0; border-top: 1px solid var(--line); color: var(--soft); }
 td:first-child, td:nth-child(4) { color: #fff; font-weight: 600; }
 td:last-child { text-align: right; }
 
-.status { padding: 3px 10px; border-radius: 7px; font-size: 14px; background: #26343b; color: #b6c5ca; }
+.status { padding: 3px 10px; border-radius: 7px; font-size: 14px; background: #262c36; color: #b7bdc8; }
 .paid { background: #123a33; color: #6fe3d1; }
 .due { background: #3a3114; color: #f3cf63; }

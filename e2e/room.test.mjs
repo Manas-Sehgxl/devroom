@@ -55,13 +55,13 @@ test("a comment stays with its element", async () => {
 
 test("a person who can comment gets no code and cannot change it", async () => {
   swap(pa, "index.html", "<h1>Cash flow</h1>", "<h1>Secret plan</h1>");
-  swap(pb, "style.css", "--page: #111b20", "--page: #400000");
+  swap(pb, "style.css", "--page: #0d1117", "--page: #400000");
   await until("the host sees the change", async () => (await A.app.locator("h1").innerText()) === "Secret plan");
   await new Promise((r) => setTimeout(r, 1500));
   assert.ok(!read(pb, "index.html").includes("Secret plan"));
   assert.ok(!read(pa, "style.css").includes("#400000"));
   swap(pa, "index.html", "<h1>Secret plan</h1>", "<h1>Cash flow</h1>");
-  swap(pb, "style.css", "--page: #400000", "--page: #111b20");
+  swap(pb, "style.css", "--page: #400000", "--page: #0d1117");
   await new Promise((r) => setTimeout(r, 400));
 });
 
@@ -127,14 +127,14 @@ test("an agent in the terminal takes a task through MCP", async () => {
   assert.match((await use("finish_task", { id, text: "The Overdue label is red now." }))[0], /Changed files: 1/);
   await until("the change is at the host", () => read(pa, "style.css").includes("rgb(130, 20, 20)"));
   await until("the task is done", () => A.page.locator(".row", { hasText: "Make this red" }).count());
-  swap(pa, "style.css", "--line: #22323a", "--line: #223240"); // Another person changes the same file after the agent.
-  await until("the later change arrives", () => read(pb, "style.css").includes("#223240"));
+  swap(pa, "style.css", "--line: #30363d", "--line: #30363e"); // Another person changes the same file after the agent.
+  await until("the later change arrives", () => read(pb, "style.css").includes("#30363e"));
   await B.page.locator(".row").click();
   await B.page.getByRole("button", { name: "See the change" }).click();
   await B.page.locator(".diffs .cm-deletedChunk", { hasText: "rgb(120, 20, 20)" }).waitFor();
   await B.page.locator(".board").getByRole("button", { name: "Undo the change" }).click();
   await until("undo reaches the host", () => read(pa, "style.css").includes("rgb(120, 20, 20)"));
-  assert.ok(read(pa, "style.css").includes("#223240"), "undo must keep the later change");
+  assert.ok(read(pa, "style.css").includes("#30363e"), "undo must keep the later change");
   await until("it is a task again", () => A.page.locator(".card.ask", { hasText: "Make this red" }).count());
   mcp.stdin.end();
 });

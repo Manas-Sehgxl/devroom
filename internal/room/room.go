@@ -13,7 +13,8 @@ import (
 	p "github.com/Manas-Sehgxl/devroom/internal/protocol"
 )
 
-var colors = []string{"#2fc6b0", "#a996ff", "#ff8fb1", "#6cb2ff", "#ffd75e", "#9bd66b", "#ff8a80", "#7fd4f0"}
+// The colors of people. The colors of agents are in web/src/ui.tsx, and no person gets one of them.
+var colors = []string{"#2fc6b0", "#a996ff", "#ff8fb1", "#e58af0", "#d8c3a5", "#ff7a7a", "#b8c4ff", "#7fe3d4"}
 
 const maxPeople = 50
 

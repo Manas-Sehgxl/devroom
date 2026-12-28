@@ -1,0 +1,59 @@
+:root {
+  --page: #0d1117;
+  --line: #30363d;
+  --text: #f0f6fc;
+  --soft: #9198a1;
+  --mark: #ffd75e;
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  height: 500vh; /* The page is long, so that the scroll can move the scene. */
+  background: var(--page);
+  color: var(--text);
+  font: 17px/1.5 "Figtree", "Segoe UI", "Noto Sans", system-ui, sans-serif;
+}
+
+#scene {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  min-height: 520px;
+  overflow: hidden;
+  padding: 26px 5vw 0;
+}
+
+header { display: flex; justify-content: space-between; align-items: center; }
+header strong { font-size: 21px; }
+nav { display: flex; gap: 26px; }
+nav a { color: var(--soft); text-decoration: none; }
+nav .now { color: #fff; }
+
+.words { position: absolute; top: 19vh; width: 40vw; max-width: 460px; z-index: 1; }
+
+h1 {
+  font-size: clamp(36px, 7vw, 76px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+.lead { color: var(--soft); margin: 18px 0 22px; max-width: 17em; }
+
+.buy {
+  display: inline-block;
+  background: #212830;
+  color: #656c76;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+#keyboard { position: absolute; right: 3vw; top: 10vh; width: 52vw; height: 78vh; }
+#keyboard svg { width: 100%; height: 100%; overflow: visible; }
+
+.progress { position: absolute; left: 5vw; bottom: 110px; width: 260px; }
+.track { height: 5px; border-radius: 3px; background: var(--line); }
+.track i { display: block; height: 5px; border-radius: 3px; background: var(--mark); }
+.progress p { color: var(--soft); font-size: 15px; margin-top: 12px; }

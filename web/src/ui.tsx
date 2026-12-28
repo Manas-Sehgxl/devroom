@@ -1,7 +1,16 @@
 import { useEffect, useRef } from "react";
 
-export const agentColor: Record<string, string> = { sarvam: "#ff9152", claude: "#6cb2ff", codex: "#9bd66b", cursor: "#ffd75e" };
-export const colorOf = (kind = "") => agentColor[kind] ?? "#c3d0d4";
+// Each agent has one color in the whole window. They stay different for people with red-green color blindness. People never get these colors (see colors in internal/room/room.go).
+export const agentColor: Record<string, string> = { sarvam: "#ff9152", claude: "#6cb2ff", codex: "#b6f04c", cursor: "#f0f6fc" };
+export const colorOf = (kind = "") => agentColor[kind] ?? "#d1d7e0";
+
+// AgentName is the name of an agent with its color.
+export const AgentName = ({ name, kind }: { name?: string; kind?: string }) => (
+  <small className="agent">
+    <i style={{ background: colorOf(kind) }} />
+    {name}
+  </small>
+);
 
 export function Avatar({ name, color, agent, small }: { name: string; color: string; agent?: boolean; small?: boolean }) {
   return (

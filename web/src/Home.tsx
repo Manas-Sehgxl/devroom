@@ -71,7 +71,7 @@ export function Home({ h, off }: { h: HomeState; off: boolean }) {
               <li key={(r.dir ?? "") + (r.url ?? "")}>
                 <button className="rm" title={r.dir} disabled={busy === "open"} onClick={() => (r.url ? (location.href = r.url) : open(r.dir!))}>
                   <span className="rn">
-                    <i style={{ background: r.open ? "#2fc6b0" : "#4d616a" }} />
+                    <i style={{ background: r.open ? "#2fc6b0" : "#656c76" }} />
                     <b>{r.name}</b>
                   </span>
                   <small>{r.open ? `Open now, ${plural(r.people, "person")}` : r.dir}</small>

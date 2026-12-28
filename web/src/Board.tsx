@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Files } from "./Files";
 import { act, ask, openChange, slow, useStore } from "./store";
 import type { Note, State, Thread } from "./types";
-import { Avatar, colorOf, useAway } from "./ui";
+import { AgentName, Avatar, colorOf, useAway } from "./ui";
 
 type Props = { s: State; open: string | null; setOpen: (id: string | null) => void; missing: string[] };
 
@@ -78,7 +78,7 @@ export function Board({ s, open, setOpen, missing }: Props) {
     <aside className="board" aria-label="Tasks">
       <News s={s} />
       <Files s={s} />
-      <Group title="Working now" color="#ff9152" items={working} card={card} />
+      <Group title="Working now" color={[...new Set(working.map((t) => colorOf(t.task!.agentKind)))]} items={working} card={card} />
       <Group title={s.me.role === "host" || s.me.role === "edit" ? "Needs your OK" : "Waiting"} color="#a996ff" items={[...reading, ...asks]} card={card} />
       <Group title="Comments" color="#6cb2ff" items={talk} card={card} />
       <Group title="Done" color="#2fc6b0" items={done} card={card} />
@@ -86,14 +86,16 @@ export function Board({ s, open, setOpen, missing }: Props) {
   );
 }
 
-function Group({ title, color, items, card }: { title: string; color: string; items: Thread[]; card: (t: Thread) => React.ReactNode }) {
+function Group({ title, color, items, card }: { title: string; color: string | string[]; items: Thread[]; card: (t: Thread) => React.ReactNode }) {
   const [more, setMore] = useState(false);
   if (!items.length) return null;
   const shown = more ? items : items.slice(0, 8);
   return (
     <section>
       <h2>
-        <i style={{ background: color }} />
+        {[color].flat().map((c) => (
+          <i key={c} style={{ background: c }} />
+        ))}
         {title}
         {items.length > 1 && <span>{items.length}</span>}
       </h2>
@@ -139,11 +141,11 @@ function Card({ s, t, open, setOpen, lost }: { s: State; t: Thread; open: boolea
     return (
       <button className="row" onClick={() => setOpen(t.id)}>
         <span>{k.kind === "task" ? k.text : n.text}</span>
-        <small>{k.state === "done" ? k.agent : "Closed"}</small>
+        {k.state === "done" ? <AgentName name={k.agent} kind={k.agentKind} /> : <small>Closed</small>}
       </button>
     );
   return (
-    <div className={`card ${tone}${open ? " open" : ""}`} ref={ref}>
+    <div className={`card ${tone}${open ? " open" : ""}`} ref={ref} style={tone === "work" ? ({ "--agent": colorOf(k.agentKind) } as React.CSSProperties) : undefined}>
       <button className="head" aria-expanded={open} onClick={() => setOpen(open ? null : t.id)}>
         <Avatar small name={n.name} color={n.color} />
         <b>{n.name}</b>
@@ -156,7 +158,9 @@ function Card({ s, t, open, setOpen, lost }: { s: State; t: Thread; open: boolea
       {k.state === "reading" && <p className="reads">{s.sarvam || !s.host ? "Sarvam is reading this" : "Reading"}</p>}
       {isTask && k.state !== "reading" && (
         <>
-          {k.sarvam && <p className="by">Sarvam understood</p>}
+          {k.sarvam && <p className="by" style={{ color: colorOf("sarvam") }}>
+              Sarvam understood
+            </p>}
           {editing ? (
             <EditTask t={t} close={() => setEditing(false)} />
           ) : (
@@ -170,8 +174,8 @@ function Card({ s, t, open, setOpen, lost }: { s: State; t: Thread; open: boolea
       )}
       {k.state === "working" && (
         <p className="now">
-          <i style={{ background: colorOf(k.agentKind) }} />
-          {k.agent} {k.file ? <>is editing {k.file}</> : "is reading the code"}
+          <i />
+          <b>{k.agent}</b> {k.file ? <>is editing {k.file}</> : "is reading the code"}
           {k.owner === s.me.id && (
             <button className="btn quiet" onClick={() => ask("stop", t.id)}>
               Stop

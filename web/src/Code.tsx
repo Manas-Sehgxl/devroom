@@ -13,6 +13,7 @@ import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 import { ask, openFile, saveFile, setDirty, type ChangeTab, type FileTab } from "./store";
 import type { State } from "./types";
+import { AgentName } from "./ui";
 
 const lang = (path: string): Extension => {
   const x = path.split(".").pop()!.toLowerCase();
@@ -27,28 +28,28 @@ const lang = (path: string): Extension => {
 const look: Extension = [
   EditorView.theme(
     {
-      "&": { height: "100%", backgroundColor: "transparent", color: "#d9e4e6", fontSize: "13.5px" },
+      "&": { height: "100%", backgroundColor: "transparent", color: "#f0f6fc", fontSize: "13.5px" },
       "&.cm-focused": { outline: "none" },
       ".cm-scroller": { fontFamily: 'ui-monospace, "JetBrains Mono", "Noto Sans Mono", Menlo, Consolas, monospace', lineHeight: "1.6" },
-      ".cm-gutters": { backgroundColor: "transparent", color: "#647a83", border: "0" },
+      ".cm-gutters": { backgroundColor: "transparent", color: "#6e7681", border: "0" },
       ".cm-activeLine": { backgroundColor: "rgb(255 255 255 / 0.035)" },
-      ".cm-activeLineGutter": { backgroundColor: "transparent", color: "#c3d0d4" },
+      ".cm-activeLineGutter": { backgroundColor: "transparent", color: "#d1d7e0" },
       ".cm-cursor": { borderLeftColor: "#ff9152", borderLeftWidth: "2px" },
-      "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": { backgroundColor: "#2c4a58" },
-      ".cm-selectionMatch": { backgroundColor: "#24404c" },
-      "&.cm-focused .cm-matchingBracket": { backgroundColor: "#2c4a58", color: "inherit" },
-      ".cm-panels": { backgroundColor: "#17242a", color: "#e8eff0", borderColor: "#22323a" },
+      "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": { backgroundColor: "#264f78" },
+      ".cm-selectionMatch": { backgroundColor: "#1f3a57" },
+      "&.cm-focused .cm-matchingBracket": { backgroundColor: "#264f78", color: "inherit" },
+      ".cm-panels": { backgroundColor: "#151b23", color: "#f0f6fc", borderColor: "#30363d" },
       ".cm-panels input, .cm-panels button": { fontSize: "13px" },
-      ".cm-button": { backgroundImage: "none", backgroundColor: "#24353d", border: "0", borderRadius: "5px" },
-      ".cm-textfield": { backgroundColor: "#0a1114", border: "1px solid #2c3f48", borderRadius: "5px" },
-      ".cm-tooltip": { backgroundColor: "#17242a", border: "1px solid #2f444e", borderRadius: "6px" },
-      ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "#2c4a58", color: "#fff" },
-      ".cm-foldPlaceholder": { backgroundColor: "#24353d", border: "0", color: "#a9b9be" },
+      ".cm-button": { backgroundImage: "none", backgroundColor: "#262c36", border: "0", borderRadius: "5px" },
+      ".cm-textfield": { backgroundColor: "#010409", border: "1px solid #3d444d", borderRadius: "5px" },
+      ".cm-tooltip": { backgroundColor: "#151b23", border: "1px solid #3d444d", borderRadius: "6px" },
+      ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "#264f78", color: "#fff" },
+      ".cm-foldPlaceholder": { backgroundColor: "#262c36", border: "0", color: "#9ca5b0" },
       ".cm-changedLine": { backgroundColor: "rgb(47 198 176 / 0.13) !important" },
       ".cm-changedText": { background: "rgb(47 198 176 / 0.3) !important" },
       ".cm-deletedChunk": { backgroundColor: "rgb(255 107 94 / 0.13)" },
       ".cm-deletedChunk .cm-deletedText": { background: "rgb(255 107 94 / 0.32)" },
-      ".cm-collapsedLines": { background: "#17242a", color: "#a9b9be", padding: "3px 14px" },
+      ".cm-collapsedLines": { background: "#151b23", color: "#9ca5b0", padding: "3px 14px" },
       ".cm-changeGutter": { width: "3px" },
       ".cm-changedLineGutter": { background: "#2fc6b0" },
       ".cm-deletedLineGutter": { background: "#ff6b5e" },
@@ -65,7 +66,7 @@ const look: Extension = [
       { tag: [t.propertyName, t.definition(t.propertyName)], color: "#6fd8c8" },
       { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "#8cc8ff" },
       { tag: [t.typeName, t.namespace], color: "#8cc8ff" },
-      { tag: [t.comment, t.meta], color: "#7f969f", fontStyle: "italic" },
+      { tag: [t.comment, t.meta], color: "#8b949e", fontStyle: "italic" },
       { tag: [t.heading, t.strong], fontWeight: "700", color: "#fff" },
       { tag: [t.link, t.url], color: "#8cc8ff" },
       { tag: t.emphasis, fontStyle: "italic" },
@@ -147,7 +148,7 @@ export function ChangeView({ tab, shown, s }: { tab: ChangeTab; shown: boolean; 
       <header className="what">
         <div>
           <b>{t?.task?.text ?? "Change"}</b>
-          <small>{t?.task?.agent}</small>
+          <AgentName name={t?.task?.agent} kind={t?.task?.agentKind} />
         </div>
         {s.undo[tab.thread] ? (
           <button className="btn" onClick={() => ask("undo", tab.thread)}>
